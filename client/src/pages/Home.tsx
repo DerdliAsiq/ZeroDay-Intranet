@@ -34,6 +34,13 @@ type SubmissionRow = {
   studentName: string | null; studentEmail: string | null;
 };
 
+// datetime-local değeri saat dilimsizdir; sunucu (UTC) yanlış yorumlamasın diye
+// tarayıcının yerel saatiyle çevirip UTC ISO gönderiyoruz. Boş/geçersizse aynen bırak.
+function localInputToIso(value: string): string {
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? value : d.toISOString();
+}
+
 function DownloadButton({ id, fileName }: { id: number; fileName: string | null }) {
   const [busy, setBusy] = useState(false);
   const utils = trpc.useUtils();
@@ -402,7 +409,7 @@ export default function Home() {
                         ))}
                       </div>
                     </div>
-                    <button className="primary" onClick={() => createTask.mutate(task)}><Plus size={16} />Yarat</button>
+                    <button className="primary" onClick={() => createTask.mutate({ ...task, dueAt: task.dueAt ? localInputToIso(task.dueAt) : undefined })}><Plus size={16} />Yarat</button>
                   </div>
                 </Card>
               )}
@@ -465,7 +472,7 @@ export default function Home() {
                         {(specialtyList.data ?? []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                       </select>
                     )}
-                    <button className="primary md:col-span-2" onClick={() => createLesson.mutate(lesson)}><Plus size={16} />Əlavə et</button>
+                    <button className="primary md:col-span-2" onClick={() => createLesson.mutate({ ...lesson, startsAt: localInputToIso(lesson.startsAt), endsAt: localInputToIso(lesson.endsAt) })}><Plus size={16} />Əlavə et</button>
                   </div>
                 </Card>
               )}

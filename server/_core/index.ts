@@ -5,14 +5,20 @@ import { createServer } from "http";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
 import { appRouter } from "../routers";
 import { hashPassword } from "./auth";
+import { adminSeedPasswordProblem } from "./password";
 import { createContext } from "./context";
 import { ENV } from "./env";
-import { loginLimiter, registrationIpLimiter, registrationLimiter } from "./rateLimit";
+import { loginIpLimiter, loginLimiter, registrationIpLimiter, registrationLimiter, rejectBatchedAuth } from "./rateLimit";
 import { serveStatic, setupVite } from "./vite";
 import { ensureAdmin, getDb } from "../db";
 
 async function seedAdmin() {
   if (!ENV.adminEmail || !ENV.adminPassword) return;
+  const problem = adminSeedPasswordProblem(ENV.adminPassword);
+  if (problem) {
+    console.error(`[Seed] admin skipped: ${problem}. Güçlü bir ADMIN_PASSWORD ayarlayın.`);
+    return;
+  }
   try {
     await getDb();
     await ensureAdmin(ENV.adminEmail, await hashPassword(ENV.adminPassword));
@@ -56,6 +62,8 @@ async function startServer() {
     }
   });
 
+  app.use("/api/trpc", rejectBatchedAuth);
+  app.use("/api/trpc", loginIpLimiter);
   app.use("/api/trpc", loginLimiter);
   app.use("/api/trpc", registrationLimiter);
   app.use("/api/trpc", registrationIpLimiter);

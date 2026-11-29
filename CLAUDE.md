@@ -1,0 +1,42 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+ZeroDay Intranet: a student-club intranet (tasks, submissions/grading, lesson schedule, admin panel). UI strings and README are in Azerbaijani/Turkish — keep new user-facing text in the same language as surrounding code.
+
+## Commands
+
+- `pnpm dev` — single process on http://localhost:3000 (`tsx watch server/_core/index.ts`); Vite runs as Express middleware (`server/_core/vite.ts`), there is no separate Vite server.
+- Verification, in the order CI runs it (`.github/workflows/ci.yml`): `pnpm check` → `pnpm test` → `pnpm build`.
+- Single test: `pnpm vitest run server/<name>.test.ts`. `pnpm test` is `vitest run` (no watch).
+- `pnpm build` = `vite build` → `dist/public`, plus esbuild bundle of `server/_core/index.ts` → `dist/index.js` (`--packages=external`). `pnpm start` runs the bundle.
+- `pnpm db:generate` after editing `drizzle/schema.ts`; `pnpm db:migrate` applies migrations. Never hand-edit `drizzle/meta/_journal.json` or snapshots.
+- Setup: copy `.env.example` → `.env` (`DATABASE_URL`, `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`). No `.env` is tracked.
+
+## Testing gotchas
+
+- `pnpm check` excludes `**/*.test.ts` (see `tsconfig.json`) — tests are not typechecked.
+- Vitest only picks up `server/**/*.test.ts` / `*.spec.ts`; there are no frontend tests.
+- Tests call `appRouter.createCaller(ctx)` directly with a hand-built `TrpcContext` and `vi.mock("./db", ...)`. No database is needed. **Adding a new `./db` import/call in `server/routers.ts` usually breaks existing test files** until their mocks export it too.
+
+## Architecture
+
+- **Backend:** Express 4 + tRPC 11 (superjson) + Drizzle ORM on Postgres (`pg`). Entry `server/_core/index.ts` sets security headers, `/api/health`, `/api/ready` (DB probe, 503 if down), `/robots.txt`, rate limiters (`server/_core/rateLimit.ts`, mounted on `/api/trpc` and keyed on login/register), the tRPC middleware, then Vite (dev) or static `dist/public` (prod). Admin is seeded on boot from `ADMIN_EMAIL`/`ADMIN_PASSWORD` (`ensureAdmin`).
+- **All API procedures live in one file, `server/routers.ts`** (`auth`, `admin`, `specialties`, `dashboard`, `students`, `tasks`, `submissions`, `lessons`). All SQL lives in `server/db.ts`; routers never touch Drizzle directly. `AppRouter` type is imported by the client (`client/src/lib/trpc.ts`).
+- **Procedure tiers** (`server/_core/trpc.ts`): `publicProcedure`, `protectedProcedure` (any logged-in user), `mentorProcedure` (mentor or admin), `adminProcedure`. Zod input errors are rewritten to friendly messages via `FRIENDLY_INPUT_MESSAGES` keyed by field name.
+- **Auth** (`server/_core/auth.ts`): bcrypt passwords; HS256 JWT in cookie `app_session_id` (or `Bearer` header) carrying `{userId, sessionVersion}`. A token is only valid if the user is `approved` and `sessionVersion` matches — bump `sessionVersion` to revoke all sessions (done on password change and status change). Login accepts email or username.
+- **Account lifecycle:** self-registration creates `student` with status `pending`; admin approves/rejects. Admin-created users are `approved` immediately. Email is optional (empty → `null`).
+- **Specialty scoping** is the core authorization rule beyond roles: `scopeFor(user)` returns `undefined` for admin (everything), otherwise the user's specialty IDs (`[]` = sees nothing). Mentors have one specialty, students may have many. Tasks/lessons with `specialtyId = null` are "general" and visible to all scoped users. List functions in `db.ts` take a `specialtyIds` argument; mutations use `assertTaskScope`. Any new task/submission/lesson endpoint must apply this scoping.
+- **File submissions** are stored as base64 in `submissions.fileData` (text column, max 100 MB; Express JSON limit is 150 MB). File content is cleared once a submission is graded. Forbidden extensions are checked on every dot-segment of the filename.
+- **Frontend:** React 19 + Vite 7 + Tailwind 4 + shadcn/ui, no router — `App.tsx` renders `pages/Home.tsx`, which shows `Login` when `useAuth()` has no user and otherwise one large role-dependent dashboard. Aliases: `@/` → `client/src`, `@shared/` → `shared`.
+- shadcn components depend on color tokens in `client/src/index.css` (`:root` + `@theme inline` mapping to `--color-popover`, `--color-accent`, etc.); without them popovers/command menus render transparent.
+
+## Database / deploy
+
+- Postgres is Supabase; deployed as one Render web service (`render.yaml`, start command `pnpm db:migrate && node dist/index.js`). Use the **Session pooler** URL (`postgres.<ref>@aws-0-<region>.pooler.supabase.com:5432`) — the direct `db.<ref>.supabase.co` host is IPv6-only and unreachable from Render. `DATABASE_URL` is set in the Render dashboard only.
+- Drizzle tracks applied migrations in `drizzle.__drizzle_migrations` (`hash` = SHA-256 of the `.sql` file, `created_at` = that entry's `when` in `_journal.json`). If a migration is applied manually (e.g. via Supabase MCP), insert the tracking row too, or the boot-time `db:migrate` will re-apply it and fail.
+
+## Working agreement
+
+- Never push without explicit permission ("izinsiz push yok"); local commits are fine.
+- No git credential helper/SSH keys are configured; pushes use a one-time PAT in an inline URL. Never persist tokens in git config or repo files.

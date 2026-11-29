@@ -57,6 +57,13 @@
       "when": 1795992313424,
       "tag": "0007_little_may_parker",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795995203569,
+      "tag": "0008_enable_rls",
+      "breakpoints": true
     }
   ]
 }

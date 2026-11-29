@@ -62,7 +62,7 @@ Tapşırıq yaradarkən icazəli fayl tipleri ve təyinli tələbələr aramalı
 ## Güvenlik
 
 - Parola politikası: min 10 karakter + küçük/büyük harf + rakam + özel karakter (`@#$%&`).
-- Session JWT ömrü 7 gün; parola değişince tüm oturumlar iptal olur (`sessionVersion`).
+- Session JWT ömrü 7 gün; parola değişince veya hesab durumu (onay/red) değişince tüm oturumlar iptal olur (`sessionVersion`); yalnız `approved` hesapların JWT'si doğrulanır.
 - Login rate-limit: IP + email bazında 10 dakikada 10 deneme (sonrası 429).
 - Güvenlik başlıkları: HSTS, `X-Frame-Options: DENY`, `X-Content-Type-Options`, `Referrer-Policy`; `x-powered-by` kapalı; cookie `SameSite=Lax`.
 - `/api/ready`: DB bağlantısını kontrol eden readiness probu (DB yoksa 503).

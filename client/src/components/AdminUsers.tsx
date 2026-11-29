@@ -31,8 +31,10 @@ function PasswordField({ value, onChange, placeholder }: { value: string; onChan
 }
 
 export default function AdminUsers() {
-  const users = trpc.admin.users.useQuery();
-  const pending = trpc.admin.pending.useQuery();
+  const [userLimit, setUserLimit] = useState(200);
+  const [pendingLimit, setPendingLimit] = useState(200);
+  const users = trpc.admin.users.useQuery({ limit: userLimit });
+  const pending = trpc.admin.pending.useQuery({ limit: pendingLimit });
   const utils = trpc.useUtils();
   const [form, setForm] = useState({ email: "", name: "", username: "", password: "", role: "student" as "admin" | "mentor" | "student" });
   const [resetId, setResetId] = useState<number | null>(null);
@@ -117,6 +119,9 @@ export default function AdminUsers() {
           </table>
           {pending.isPending && <p className="py-8 text-center text-sm text-slate-400">Yüklənir...</p>}
           {pending.isSuccess && !pending.data?.length && <p className="py-8 text-center text-sm text-slate-400">Onay bekleyen hesab yoxdur.</p>}
+          {(pending.data?.length ?? 0) >= pendingLimit && (
+            <button className="primary mx-auto mt-4 !py-2 !text-xs" onClick={() => setPendingLimit((v) => v + 200)}>Daha çox yüklə</button>
+          )}
         </div>
       </div>
 
@@ -216,6 +221,9 @@ export default function AdminUsers() {
             </div>
           )}
           {users.isSuccess && !users.data?.length && <p className="py-8 text-center text-sm text-slate-400">İstifadəçi yoxdur.</p>}
+          {(users.data?.length ?? 0) >= userLimit && (
+            <button className="primary mx-auto mt-4 !py-2 !text-xs" onClick={() => setUserLimit((v) => v + 200)}>Daha çox yüklə</button>
+          )}
         </div>
       </div>
     </div>

@@ -86,8 +86,9 @@ export default function Home() {
   const [tab, setTab] = useState("overview");
   const [open, setOpen] = useState(false);
   const dash = trpc.dashboard.useQuery(undefined, { enabled: !!user });
+  const utils = trpc.useUtils();
   const review = trpc.submissions.review.useMutation({
-    onSuccess: () => { toast.success("Yeniləndi"); dash.refetch(); },
+    onSuccess: () => { toast.success("Yeniləndi"); dash.refetch(); utils.submissions.list.invalidate(); },
     onError: (e) => toast.error(e.message),
   });
   const createTask = trpc.tasks.create.useMutation({
@@ -111,6 +112,8 @@ export default function Home() {
     onError: (e) => toast.error(e.message),
   });
   const isStaffUser = user?.role === "admin" || user?.role === "mentor";
+  const [subLimit, setSubLimit] = useState(200);
+  const allSubs = trpc.submissions.list.useQuery({ limit: subLimit }, { enabled: isStaffUser });
   const allTasks = trpc.tasks.listAll.useQuery(undefined, { enabled: isStaffUser });
   const allLessons = trpc.lessons.listAll.useQuery(undefined, { enabled: isStaffUser });
   const refreshAll = () => { dash.refetch(); allTasks.refetch(); allLessons.refetch(); };
@@ -468,7 +471,7 @@ export default function Home() {
             <Card className="p-6">
               <h3 className="font-bold">Təhvillər və qiymətləndirmə</h3>
               {(() => {
-                const all = ((data?.submissions ?? []) as SubmissionRow[]);
+                const all = ((allSubs.data ?? data?.submissions ?? []) as SubmissionRow[]);
                 const q = subSearch.trim().toLowerCase();
                 const visible = all.filter(
                   (s) =>
@@ -573,6 +576,9 @@ export default function Home() {
                       </table>
                       {all.length === 0 && <p className="py-8 text-center text-sm text-slate-400">Hələ təhvil yoxdur.</p>}
                       {all.length > 0 && visible.length === 0 && <p className="py-8 text-center text-sm text-slate-400">Axtarışa uyğun təhvil yoxdur.</p>}
+                      {all.length >= subLimit && (
+                        <button className="primary mx-auto mt-4 !py-2 !text-xs" onClick={() => setSubLimit((v) => v + 200)}>Daha çox yüklə</button>
+                      )}
                     </div>
                   </>
                 );

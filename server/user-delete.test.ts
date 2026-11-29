@@ -4,10 +4,10 @@ import type { TrpcContext } from "./_core/context";
 
 vi.mock("./db", async (importOriginal) => {
   const mod = await importOriginal<typeof import("./db")>();
-  return { ...mod, deleteUserCascade: vi.fn() };
+  return { ...mod, deleteUserCascade: vi.fn(), getUserById: vi.fn() };
 });
 
-import { deleteUserCascade } from "./db";
+import { deleteUserCascade, getUserById } from "./db";
 
 function context(id = 7): TrpcContext {
   return {
@@ -30,7 +30,10 @@ function context(id = 7): TrpcContext {
 }
 
 describe("admin.deleteUser cascade", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(getUserById).mockImplementation(async (id: number) => ({ id } as never));
+  });
 
   it("öz hesabı bloklanır", async () => {
     await expect(appRouter.createCaller(context(7)).admin.deleteUser({ id: 7 })).rejects.toMatchObject({

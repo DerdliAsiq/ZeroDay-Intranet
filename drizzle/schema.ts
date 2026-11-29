@@ -1,4 +1,4 @@
-import { integer, pgEnum, pgTable, serial, text, timestamp, varchar } from "drizzle-orm/pg-core";
+import { integer, pgEnum, pgTable, serial, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/pg-core";
 
 export const roleEnum = pgEnum("role", ["admin", "mentor", "student"]);
 export const accountStatusEnum = pgEnum("account_status", ["pending", "approved", "rejected"]);
@@ -30,14 +30,14 @@ export const tasks = pgTable("tasks", {
   status: taskStatusEnum("status").default("active").notNull(),
   allowedTypes: text("allowedTypes").array(),
   assigneeIds: integer("assigneeIds").array(),
-  createdBy: integer("createdBy").notNull(),
+  createdBy: integer("createdBy").notNull().references(() => users.id, { onDelete: "cascade" }),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 });
 
 export const submissions = pgTable("submissions", {
   id: serial("id").primaryKey(),
-  taskId: integer("taskId").notNull(),
-  studentId: integer("studentId").notNull(),
+  taskId: integer("taskId").notNull().references(() => tasks.id, { onDelete: "cascade" }),
+  studentId: integer("studentId").notNull().references(() => users.id, { onDelete: "cascade" }),
   note: text("note"),
   fileName: varchar("fileName", { length: 255 }),
   fileUrl: text("fileUrl"),
@@ -49,7 +49,9 @@ export const submissions = pgTable("submissions", {
   grade: integer("grade"),
   submittedAt: timestamp("submittedAt").defaultNow().notNull(),
   reviewedAt: timestamp("reviewedAt"),
-});
+}, (table) => ({
+  taskStudentUnique: uniqueIndex("submissions_task_student_unique").on(table.taskId, table.studentId),
+}));
 
 export const lessons = pgTable("lessons", {
   id: serial("id").primaryKey(),
@@ -60,7 +62,7 @@ export const lessons = pgTable("lessons", {
   startsAt: timestamp("startsAt").notNull(),
   endsAt: timestamp("endsAt").notNull(),
   status: lessonStatusEnum("status").default("active").notNull(),
-  createdBy: integer("createdBy").notNull(),
+  createdBy: integer("createdBy").notNull().references(() => users.id, { onDelete: "cascade" }),
 });
 
 export type User = typeof users.$inferSelect;

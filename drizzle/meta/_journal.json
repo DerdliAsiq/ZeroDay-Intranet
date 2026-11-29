@@ -43,6 +43,13 @@
       "when": 1795989755884,
       "tag": "0005_friendly_stephen_strange",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795991078141,
+      "tag": "0006_thin_mariko_yashida",
+      "breakpoints": true
     }
   ]
 }

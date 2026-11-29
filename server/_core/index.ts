@@ -7,7 +7,7 @@ import { appRouter } from "../routers";
 import { hashPassword } from "./auth";
 import { createContext } from "./context";
 import { ENV } from "./env";
-import { loginLimiter, registrationLimiter } from "./rateLimit";
+import { loginLimiter, registrationIpLimiter, registrationLimiter } from "./rateLimit";
 import { serveStatic, setupVite } from "./vite";
 import { ensureAdmin, getDb } from "../db";
 
@@ -58,6 +58,7 @@ async function startServer() {
 
   app.use("/api/trpc", loginLimiter);
   app.use("/api/trpc", registrationLimiter);
+  app.use("/api/trpc", registrationIpLimiter);
   app.use(
     "/api/trpc",
     createExpressMiddleware({

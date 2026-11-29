@@ -17,6 +17,7 @@ vi.mock("./db", async (importOriginal) => {
   const mod = await importOriginal<typeof import("./db")>();
   return {
     ...mod,
+    getUserById: vi.fn(),
     getUserByUsername: vi.fn(),
     getUserByEmail: vi.fn(),
     getUserByIdentifier: vi.fn(),
@@ -30,6 +31,7 @@ import {
   createUser,
   getUserByEmail,
   getUserByIdentifier,
+  getUserById,
   getUserByUsername,
   listPendingUsers,
   setUserStatus,
@@ -141,6 +143,7 @@ describe("self registration + admin approval", () => {
 
   it("onay prosedürleri sadece admin tarafından çağrılabilir", async () => {
     vi.mocked(setUserStatus).mockResolvedValue({} as never);
+    vi.mocked(getUserById).mockResolvedValue(userRow() as never);
     await expect(appRouter.createCaller(context("mentor").ctx).admin.approve({ id: 2 })).rejects.toMatchObject({ code: "FORBIDDEN" });
     await expect(appRouter.createCaller(context("student").ctx).admin.reject({ id: 2 })).rejects.toMatchObject({ code: "FORBIDDEN" });
     await expect(appRouter.createCaller(context("admin").ctx).admin.approve({ id: 2 })).resolves.toEqual({ success: true });

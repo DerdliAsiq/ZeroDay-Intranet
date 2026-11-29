@@ -36,3 +36,14 @@ export const registrationLimiter = rateLimit({
   skip: (req) => !req.path.includes("register"),
   message,
 });
+
+// IP bazlı üst sınır: farklı username'lerle limiter'ı aşarak pending hesap spam'ini engelle.
+export const registrationIpLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 10,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  keyGenerator: (req) => req.ip ?? "unknown",
+  skip: (req) => !req.path.includes("register"),
+  message,
+});

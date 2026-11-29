@@ -18,6 +18,7 @@ import {
   deleteUserCascade,
   getSubmissionById,
   getTaskById,
+  getUserById,
   getUserByEmail,
   getUserByIdentifier,
   getUserByUsername,
@@ -40,14 +41,36 @@ const MAX_FILE_BYTES = 100_000_000;
 const DEFAULT_ALLOWED_TYPES = ["pdf", "docx", "zip", "txt", "md", "png", "jpg"];
 const FORBIDDEN_EXTENSIONS = ["exe", "msi", "bat", "cmd", "sh", "com", "scr", "ps1", "vbs", "reg", "dll", "sys"];
 const USERNAME_RE = /^[a-z0-9_.'-]{3,30}$/;
+const pageInput = z.object({
+  limit: z.number().int().min(1).max(1000).optional(),
+  offset: z.number().int().min(0).optional(),
+}).optional();
 
 function fileExtension(name: string): string {
   const i = name.lastIndexOf(".");
   return i === -1 ? "" : name.slice(i + 1).toLowerCase();
 }
 
+function hasForbiddenExtension(name: string): boolean {
+  return name
+    .split(/[.\/\\]/)
+    .slice(1)
+    .some((part) => FORBIDDEN_EXTENSIONS.includes(part.toLowerCase()));
+}
+
 function isStaff(role: string) {
   return role === "admin" || role === "mentor";
+}
+
+async function requireUser(id: number) {
+  const user = await getUserById(id);
+  if (!user) throw new TRPCError({ code: "NOT_FOUND", message: "İstifadəçi tapılmadı" });
+  return user;
+}
+
+function isUniqueViolation(e: unknown): boolean {
+  const err = e as { code?: string; cause?: { code?: string } } | null;
+  return err?.code === "23505" || err?.cause?.code === "23505";
 }
 
 export const appRouter = router({
@@ -78,15 +101,20 @@ export const appRouter = router({
         if (email && (await getUserByEmail(email))) {
           throw new TRPCError({ code: "CONFLICT", message: "Bu email artıq mövcuddur" });
         }
-        await createUser({
-          name: input.name.trim(),
-          username,
-          email,
-          passwordHash: await hashPassword(input.password),
-          role: "student",
-          status: "pending",
-          loginMethod: "password",
-        });
+        try {
+          await createUser({
+            name: input.name.trim(),
+            username,
+            email,
+            passwordHash: await hashPassword(input.password),
+            role: "student",
+            status: "pending",
+            loginMethod: "password",
+          });
+        } catch (e) {
+          if (isUniqueViolation(e)) throw new TRPCError({ code: "CONFLICT", message: "Bu istifadəçi adı və ya email artıq mövcuddur" });
+          throw e;
+        }
         return { success: true } as const;
       }),
     login: publicProcedure
@@ -114,7 +142,7 @@ export const appRouter = router({
       .input(z.object({ current: z.string().min(1), next: z.string().min(10) }))
       .mutation(async ({ ctx, input }) => {
         assertPassword(input.next);
-        const full = await getUserByEmail(ctx.user.email ?? "");
+        const full = await getUserById(ctx.user.id);
         if (!full?.passwordHash) throw new TRPCError({ code: "BAD_REQUEST", message: "Şifrə təyin edilməyib" });
         const ok = await verifyPassword(input.current, full.passwordHash);
         if (!ok) throw new TRPCError({ code: "UNAUTHORIZED", message: "Hazırkı şifrə yanlışdır" });
@@ -123,25 +151,27 @@ export const appRouter = router({
       }),
   }),
   admin: router({
-    users: adminProcedure.query(async () => {
-      const rows = await listUsers();
+    users: adminProcedure.input(pageInput).query(async ({ input }) => {
+      const rows = await listUsers(input?.limit, input?.offset);
       return rows.map((u) => {
         const { passwordHash: _omit, ...safe } = u as Record<string, unknown>;
         return safe;
       });
     }),
-    pending: adminProcedure.query(async () => {
-      const rows = await listPendingUsers();
+    pending: adminProcedure.input(pageInput).query(async ({ input }) => {
+      const rows = await listPendingUsers(input?.limit, input?.offset);
       return rows.map((u) => {
         const { passwordHash: _omit, ...safe } = u as Record<string, unknown>;
         return safe;
       });
     }),
     approve: adminProcedure.input(z.object({ id: z.number() })).mutation(async ({ input }) => {
+      await requireUser(input.id);
       await setUserStatus(input.id, "approved");
       return { success: true } as const;
     }),
     reject: adminProcedure.input(z.object({ id: z.number() })).mutation(async ({ input }) => {
+      await requireUser(input.id);
       await setUserStatus(input.id, "rejected");
       return { success: true } as const;
     }),
@@ -158,15 +188,21 @@ export const appRouter = router({
           if (!USERNAME_RE.test(username)) throw new TRPCError({ code: "BAD_REQUEST", message: "İstifadəçi adı 3-30 simvol olmalıdır (a-z, 0-9, _ . ' -)" });
           if (await getUserByUsername(username)) throw new TRPCError({ code: "CONFLICT", message: "Bu istifadəçi adı artıq mövcuddur" });
         }
-        const row = await createUser({
-          email,
-          username,
-          name: input.name,
-          passwordHash: await hashPassword(input.password),
-          role: input.role,
-          status: "approved",
-          loginMethod: "password",
-        });
+        let row;
+        try {
+          row = await createUser({
+            email,
+            username,
+            name: input.name,
+            passwordHash: await hashPassword(input.password),
+            role: input.role,
+            status: "approved",
+            loginMethod: "password",
+          });
+        } catch (e) {
+          if (isUniqueViolation(e)) throw new TRPCError({ code: "CONFLICT", message: "Bu istifadəçi adı və ya email artıq mövcuddur" });
+          throw e;
+        }
         const { passwordHash: _omit, ...safe } = row as Record<string, unknown>;
         return safe;
       }),
@@ -174,11 +210,13 @@ export const appRouter = router({
       .input(z.object({ id: z.number(), password: z.string().min(10) }))
       .mutation(async ({ input }) => {
         assertPassword(input.password);
+        await requireUser(input.id);
         await updateUserPassword(input.id, await hashPassword(input.password));
         return { success: true } as const;
       }),
     deleteUser: adminProcedure.input(z.object({ id: z.number() })).mutation(async ({ ctx, input }) => {
       if (input.id === ctx.user.id) throw new TRPCError({ code: "BAD_REQUEST", message: "Öz hesabınızı silə bilməzsiniz" });
+      await requireUser(input.id);
       await deleteUserCascade(input.id);
       return { success: true } as const;
     }),
@@ -186,6 +224,7 @@ export const appRouter = router({
       .input(z.object({ id: z.number(), role: z.enum(["admin", "mentor", "student"]) }))
       .mutation(async ({ ctx, input }) => {
         if (input.id === ctx.user.id) throw new TRPCError({ code: "BAD_REQUEST", message: "Öz rolunuzu dəyişə bilməzsiniz" });
+        await requireUser(input.id);
         await setUserRole(input.id, input.role);
         return { success: true } as const;
       }),
@@ -212,12 +251,12 @@ export const appRouter = router({
     list: mentorProcedure.query(() => listStudents()),
   }),
   tasks: router({
-    list: protectedProcedure.query(({ ctx }) =>
+    list: protectedProcedure.input(pageInput).query(({ ctx, input }) =>
       isStaff(ctx.user.role)
-        ? listTasks({ userId: ctx.user.id, staff: true })
-        : listTasks({ userId: ctx.user.id, onlyUnexpired: true })
+        ? listTasks({ userId: ctx.user.id, staff: true, limit: input?.limit, offset: input?.offset })
+        : listTasks({ userId: ctx.user.id, onlyUnexpired: true, limit: input?.limit, offset: input?.offset })
     ),
-    listAll: mentorProcedure.query(() => listTasks({ includeArchived: true })),
+    listAll: mentorProcedure.input(pageInput).query(({ input }) => listTasks({ includeArchived: true, limit: input?.limit, offset: input?.offset })),
     create: mentorProcedure
       .input(z.object({ title: z.string().min(3), description: z.string().min(3), dueAt: z.string().optional(), allowedTypes: z.array(z.string()).optional(), assigneeIds: z.array(z.number().int()).optional() }))
       .mutation(({ ctx, input }) => {
@@ -247,7 +286,9 @@ export const appRouter = router({
       }),
   }),
   submissions: router({
-    list: protectedProcedure.query(({ ctx }) => listSubmissions(isStaff(ctx.user.role) ? undefined : ctx.user.id)),
+    list: protectedProcedure.input(pageInput).query(({ ctx, input }) =>
+      listSubmissions(isStaff(ctx.user.role) ? undefined : ctx.user.id, input?.limit, input?.offset)
+    ),
     create: protectedProcedure
       .input(z.object({ taskId: z.number(), note: z.string().optional(), fileName: z.string().optional(), fileData: z.string().optional(), fileType: z.string().optional() }))
       .mutation(async ({ ctx, input }) => {
@@ -276,23 +317,32 @@ export const appRouter = router({
         if (input.fileData) {
           const ext = fileExtension(input.fileName ?? "");
           if (!ext) throw new TRPCError({ code: "BAD_REQUEST", message: "Fayl uzantısı olmalıdır" });
-          if (FORBIDDEN_EXTENSIONS.includes(ext)) throw new TRPCError({ code: "BAD_REQUEST", message: "Bu fayl tipi qadağandır" });
+          if (FORBIDDEN_EXTENSIONS.includes(ext) || hasForbiddenExtension(input.fileName ?? "")) {
+            throw new TRPCError({ code: "BAD_REQUEST", message: "Bu fayl tipi qadağandır" });
+          }
           const allowed = (task.allowedTypes ?? DEFAULT_ALLOWED_TYPES).map((t) => t.toLowerCase());
           if (allowed.length > 0 && !allowed.includes(ext)) {
             throw new TRPCError({ code: "BAD_REQUEST", message: `İcazəli formatlar: ${allowed.join(", ").toUpperCase()}` });
           }
         }
-        return createSubmission({
-          taskId: input.taskId,
-          studentId: ctx.user.id,
-          note: input.note ?? null,
-          fileName: input.fileName ?? null,
-          fileUrl: null,
-          fileData: input.fileData ?? null,
-          fileType: input.fileType ?? null,
-          fileSize: fileSize ?? null,
-          status: "submitted",
-        });
+        try {
+          return await createSubmission({
+            taskId: input.taskId,
+            studentId: ctx.user.id,
+            note: input.note ?? null,
+            fileName: input.fileName ?? null,
+            fileUrl: null,
+            fileData: input.fileData ?? null,
+            fileType: input.fileType ?? null,
+            fileSize: fileSize ?? null,
+            status: "submitted",
+          });
+        } catch (e) {
+          if (isUniqueViolation(e)) {
+            throw new TRPCError({ code: "BAD_REQUEST", message: "Artıq təhvil vermisiniz" });
+          }
+          throw e;
+        }
       }),
     review: mentorProcedure
       .input(z.object({ id: z.number(), feedback: z.string().optional(), grade: z.number().int().min(0).max(10) }))
@@ -314,8 +364,8 @@ export const appRouter = router({
       }),
   }),
   lessons: router({
-    list: protectedProcedure.query(() => listLessons()),
-    listAll: mentorProcedure.query(() => listLessons(true)),
+    list: protectedProcedure.input(pageInput).query(({ input }) => listLessons(false, input?.limit, input?.offset)),
+    listAll: mentorProcedure.input(pageInput).query(({ input }) => listLessons(true, input?.limit, input?.offset)),
     create: mentorProcedure
       .input(z.object({ title: z.string().min(1), instructor: z.string().min(1), track: z.string().min(1), room: z.string().optional(), startsAt: z.string(), endsAt: z.string() }))
       .mutation(({ ctx, input }) => {

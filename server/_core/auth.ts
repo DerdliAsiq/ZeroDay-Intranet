@@ -57,6 +57,7 @@ export async function authenticateRequest(req: Request) {
   if (!session) return null;
   const user = await db.getUserById(session.userId);
   if (!user) return null;
+  if (user.status !== "approved") return null;
   if ((user.sessionVersion ?? 0) !== session.sessionVersion) return null;
   return user;
 }

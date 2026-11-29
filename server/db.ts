@@ -44,7 +44,7 @@ export async function getUserByIdentifier(identifier: string) {
   return value.includes("@") ? getUserByEmail(value) : getUserByUsername(value);
 }
 
-export async function listPendingUsers(limit = DEFAULT_LIST_LIMIT) {
+export async function listPendingUsers(limit = DEFAULT_LIST_LIMIT, offset = 0) {
   const db = await getDb();
   if (!db) return [];
   return db
@@ -52,13 +52,14 @@ export async function listPendingUsers(limit = DEFAULT_LIST_LIMIT) {
     .from(users)
     .where(eq(users.status, "pending"))
     .orderBy(users.createdAt)
-    .limit(limit);
+    .limit(limit)
+    .offset(offset);
 }
 
-export async function listUsers(limit = DEFAULT_LIST_LIMIT) {
+export async function listUsers(limit = DEFAULT_LIST_LIMIT, offset = 0) {
   const db = await getDb();
   if (!db) return [];
-  return db.select().from(users).orderBy(desc(users.createdAt)).limit(limit);
+  return db.select().from(users).orderBy(desc(users.createdAt)).limit(limit).offset(offset);
 }
 
 export async function createUser(v: InsertUser) {
@@ -71,7 +72,11 @@ export async function createUser(v: InsertUser) {
 export async function setUserStatus(id: number, status: AccountStatus) {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
-  return db.update(users).set({ status, updatedAt: new Date() }).where(eq(users.id, id));
+  // Durum değişince oturumları geçersiz kıl: onay/red sonrası eski JWT'ler çalışmasın.
+  return db
+    .update(users)
+    .set({ status, updatedAt: new Date(), sessionVersion: sql`${users.sessionVersion} + 1` })
+    .where(eq(users.id, id));
 }
 
 export async function setUserRole(id: number, role: "admin" | "mentor" | "student") {
@@ -128,7 +133,7 @@ export async function deleteUserCascade(id: number) {
 }
 
 export async function listTasks(
-  opts: { includeArchived?: boolean; userId?: number; staff?: boolean; onlyUnexpired?: boolean; limit?: number } = {}
+  opts: { includeArchived?: boolean; userId?: number; staff?: boolean; onlyUnexpired?: boolean; limit?: number; offset?: number } = {}
 ) {
   const db = await getDb();
   if (!db) return [];
@@ -141,13 +146,15 @@ export async function listTasks(
       sql`("tasks"."assigneeIds" IS NULL OR cardinality("tasks"."assigneeIds") = 0 OR ${opts.userId} = ANY("tasks"."assigneeIds"))`
     );
   }
-  if (conds.length === 0) return db.select().from(tasks).orderBy(desc(tasks.createdAt)).limit(limit);
+  const offset = opts.offset ?? 0;
+  if (conds.length === 0) return db.select().from(tasks).orderBy(desc(tasks.createdAt)).limit(limit).offset(offset);
   return db
     .select()
     .from(tasks)
     .where(conds.length === 1 ? conds[0] : and(...conds))
     .orderBy(desc(tasks.createdAt))
-    .limit(limit);
+    .limit(limit)
+    .offset(offset);
 }
 
 export async function setTaskStatus(id: number, status: "active" | "archived") {
@@ -189,7 +196,7 @@ export async function getSubmissionById(id: number) {
   return r[0];
 }
 
-export async function listSubmissions(studentId?: number, limit = DEFAULT_LIST_LIMIT) {
+export async function listSubmissions(studentId?: number, limit = DEFAULT_LIST_LIMIT, offset = 0) {
   const db = await getDb();
   if (!db) return [];
   const base = db
@@ -214,8 +221,8 @@ export async function listSubmissions(studentId?: number, limit = DEFAULT_LIST_L
     .from(submissions)
     .leftJoin(users, eq(submissions.studentId, users.id))
     .leftJoin(tasks, eq(submissions.taskId, tasks.id));
-  if (studentId) return base.where(eq(submissions.studentId, studentId)).orderBy(desc(submissions.submittedAt)).limit(limit);
-  return base.orderBy(desc(submissions.submittedAt)).limit(limit);
+  if (studentId) return base.where(eq(submissions.studentId, studentId)).orderBy(desc(submissions.submittedAt)).limit(limit).offset(offset);
+  return base.orderBy(desc(submissions.submittedAt)).limit(limit).offset(offset);
 }
 
 export async function createSubmission(v: InsertSubmission) {
@@ -224,11 +231,11 @@ export async function createSubmission(v: InsertSubmission) {
   return db.insert(submissions).values(v);
 }
 
-export async function listLessons(includeArchived = false, limit = DEFAULT_LIST_LIMIT) {
+export async function listLessons(includeArchived = false, limit = DEFAULT_LIST_LIMIT, offset = 0) {
   const db = await getDb();
   if (!db) return [];
-  if (includeArchived) return db.select().from(lessons).orderBy(lessons.startsAt).limit(limit);
-  return db.select().from(lessons).where(eq(lessons.status, "active")).orderBy(lessons.startsAt).limit(limit);
+  if (includeArchived) return db.select().from(lessons).orderBy(lessons.startsAt).limit(limit).offset(offset);
+  return db.select().from(lessons).where(eq(lessons.status, "active")).orderBy(lessons.startsAt).limit(limit).offset(offset);
 }
 
 export async function setLessonStatus(id: number, status: "active" | "archived") {

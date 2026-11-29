@@ -1,20 +1,20 @@
 # ZeroDay Intranet
 
 Öğrenci kulübü intraneti: tapşırıqlar, təhvil/qiymətləndirmə, dərs cədvəli və admin paneli.
-Tek servis (Express + statik frontend), Postgres, email+şifrə girişi.
+Tek servis (Express + statik frontend), Supabase Postgres, email+şifrə girişi.
 
 ## Stack
 
 - Frontend: React 19 + Vite 7 + Tailwind 4 + shadcn/ui + tRPC + React Query
 - Backend: Express 4 + tRPC 11 + Drizzle ORM + Postgres (`pg`)
 - Auth: email+şifrə (`bcryptjs`), JWT cookie (`jose`)
-- Deploy: Render (tek Web Service + managed Postgres, `render.yaml`)
+- Deploy: Render (tek Web Service, `render.yaml`) + Supabase Postgres (veri saklama)
 
 ## Kurulum
 
 ```bash
 pnpm install
-cp .env.example .env   # DATABASE_URL, JWT_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD doldur
+cp .env.example .env   # DATABASE_URL (Supabase connection string), JWT_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD doldur
 pnpm db:migrate        # tabloları kur
 pnpm dev               # http://localhost:3000
 ```
@@ -35,7 +35,7 @@ pnpm dev               # http://localhost:3000
 
 | Değişken         | Açıklama                                        |
 | ---------------- | ----------------------------------------------- |
-| `DATABASE_URL`   | Postgres connection string                      |
+| `DATABASE_URL`   | Supabase Postgres connection string (Direct connection, port 5432) |
 | `JWT_SECRET`     | Session imzalama anahtarı (uzun, rastgele)      |
 | `ADMIN_EMAIL`    | İlk admin hesabı (boot'ta seed'lenir)           |
 | `ADMIN_PASSWORD` | İlk admin şifresi                               |
@@ -60,9 +60,11 @@ Tapşırıq yaradarkən icazəli fayl tipleri ve təyinli tələbələr aramalı
 
 ## Render deploy
 
-1. Dashboard → New → Blueprint → bu repo (`render.yaml` web + postgres kurar).
-2. `ADMIN_EMAIL` / `ADMIN_PASSWORD` gir (`JWT_SECRET` otomatik, `DATABASE_URL` DB'den bağlanır).
-3. Start komutu migration'ı otomatik çalıştırır (`pnpm db:migrate && node dist/index.js`).
+1. Dashboard → New → Blueprint → bu repo (`render.yaml` web servisini kurar).
+2. `ADMIN_EMAIL`, `ADMIN_PASSWORD` ve `DATABASE_URL` gir. `DATABASE_URL` için Supabase → Project Settings → Database → Connection string → **Direct connection (port 5432)** adresini kullan; `JWT_SECRET` Render tarafından otomatik üretilir. (Dilersen Session pooler da kullanılabilir: `postgres.[project-ref]@aws-0-[region].pooler.supabase.com:5432`.)
+3. Start komutu migration'ı otomatik çalıştırır (`pnpm db:migrate && node dist/index.js`). Şema Supabase'de hazır olduğu için Drizzle zaten uygulanmış migration'ları atlar.
 4. `/api/health` → `{"ok":true}` ile doğrula, log'da `[Seed] admin ready` satırını gör.
+
+> Not: Supabase free plan projeyi bir süre inactivity sonrası uyutabilir. Uygulama açılışta DB'ye bağlanamazsa `/api/ready` 503 döndürür; projeyi uyandırıp tekrar dene.
 
 Manuel kurulumda (Blueprint'siz) DB'yi bir kez hazırla: `DATABASE_URL=... pnpm db:migrate`.

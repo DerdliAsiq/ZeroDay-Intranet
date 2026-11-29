@@ -16,11 +16,7 @@ services:
         sync: false
       - key: ADMIN_PASSWORD
         sync: false
+      # Supabase Project Settings -> Database -> Connection string -> Direct connection (port 5432).
+      # Blueprint deploy sırasında bu değeri Render dashboard'unda girin.
       - key: DATABASE_URL
-        fromDatabase:
-          name: zeroday-db
-          property: connectionString
-
-databases:
-  - name: zeroday-db
-    plan: free
+        sync: false

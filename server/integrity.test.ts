@@ -7,13 +7,14 @@ vi.mock("./db", async (importOriginal) => {
   return {
     ...mod,
     getTaskById: vi.fn(),
+    getUserSpecialtyIds: vi.fn(),
     listSubmissions: vi.fn(),
     createSubmission: vi.fn(),
     listUsers: vi.fn(),
   };
 });
 
-import { createSubmission, getTaskById, listSubmissions, listUsers } from "./db";
+import { createSubmission, getTaskById, getUserSpecialtyIds, listSubmissions, listUsers } from "./db";
 
 function context(role: "admin" | "student" = "student", id = 5): TrpcContext {
   return {
@@ -37,12 +38,13 @@ function context(role: "admin" | "student" = "student", id = 5): TrpcContext {
   };
 }
 
-const activeTask = { id: 1, status: "active", dueAt: null, assigneeIds: null, allowedTypes: ["pdf", "exe", "zip"] } as never;
+const activeTask = { id: 1, status: "active", specialtyId: null, dueAt: null, assigneeIds: null, allowedTypes: ["pdf", "exe", "zip"] } as never;
 
 describe("veri bütünlüğü ve pagination", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(getTaskById).mockResolvedValue(activeTask);
+    vi.mocked(getUserSpecialtyIds).mockResolvedValue([1]);
     vi.mocked(listSubmissions).mockResolvedValue([]);
     vi.mocked(createSubmission).mockResolvedValue({} as never);
     vi.mocked(listUsers).mockResolvedValue([]);

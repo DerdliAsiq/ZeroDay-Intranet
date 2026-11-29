@@ -10,11 +10,12 @@ vi.mock("./db", async (importOriginal) => {
     deleteTaskWithSubmissions: vi.fn(),
     getSubmissionById: vi.fn(),
     getTaskById: vi.fn(),
+    getUserSpecialtyIds: vi.fn(),
     listSubmissions: vi.fn(),
   };
 });
 
-import { countPendingSubmissionsByTask, deleteTaskWithSubmissions, getSubmissionById, getTaskById, listSubmissions } from "./db";
+import { countPendingSubmissionsByTask, deleteTaskWithSubmissions, getSubmissionById, getTaskById, getUserSpecialtyIds, listSubmissions } from "./db";
 
 function context(role: "mentor" | "student" = "mentor", id = 7): TrpcContext {
   return {
@@ -37,7 +38,11 @@ function context(role: "mentor" | "student" = "mentor", id = 7): TrpcContext {
 }
 
 describe("tasks.remove pending qaydası", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(getUserSpecialtyIds).mockResolvedValue([1]);
+    vi.mocked(getTaskById).mockResolvedValue({ id: 1, status: "active", specialtyId: null, dueAt: null, assigneeIds: null } as never);
+  });
 
   it("pending təhvil varsa bloklayır", async () => {
     vi.mocked(countPendingSubmissionsByTask).mockResolvedValue(2);
@@ -61,7 +66,11 @@ describe("tasks.remove pending qaydası", () => {
 });
 
 describe("submissions.create qoruması", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(getUserSpecialtyIds).mockResolvedValue([1]);
+    vi.mocked(getTaskById).mockResolvedValue({ id: 1, status: "active", specialtyId: null, dueAt: null, assigneeIds: null } as never);
+  });
 
   it("mentor təhvil verə bilməz", async () => {
     await expect(
@@ -70,14 +79,14 @@ describe("submissions.create qoruması", () => {
   });
 
   it("arxiv taska təhvil bağlıdır", async () => {
-    vi.mocked(getTaskById).mockResolvedValue({ id: 1, status: "archived", dueAt: null, assigneeIds: null } as never);
+    vi.mocked(getTaskById).mockResolvedValue({ id: 1, status: "archived", specialtyId: null, dueAt: null, assigneeIds: null } as never);
     await expect(
       appRouter.createCaller(context("student", 5)).submissions.create({ taskId: 1 })
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
   });
 
   it("təyin edilməyən tələbə təhvil verə bilməz", async () => {
-    vi.mocked(getTaskById).mockResolvedValue({ id: 1, status: "active", dueAt: null, assigneeIds: [9] } as never);
+    vi.mocked(getTaskById).mockResolvedValue({ id: 1, status: "active", specialtyId: null, dueAt: null, assigneeIds: [9] } as never);
     await expect(
       appRouter.createCaller(context("student", 5)).submissions.create({ taskId: 1 })
     ).rejects.toMatchObject({ code: "FORBIDDEN" });
@@ -85,7 +94,11 @@ describe("submissions.create qoruması", () => {
 });
 
 describe("submissions.download", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(getUserSpecialtyIds).mockResolvedValue([1]);
+    vi.mocked(getTaskById).mockResolvedValue({ id: 1, status: "active", specialtyId: null, dueAt: null, assigneeIds: null } as never);
+  });
 
   it("yad tələbə endirə bilməz", async () => {
     vi.mocked(getSubmissionById).mockResolvedValue({ id: 1, studentId: 9, fileData: "x" } as never);

@@ -8,14 +8,18 @@ import { systemRouter } from "./_core/systemRouter";
 import { adminProcedure, mentorProcedure, protectedProcedure, publicProcedure, router } from "./_core/trpc";
 import {
   countPendingSubmissionsByTask,
+  countSpecialtyUsage,
   createLesson,
+  createSpecialty,
   createSubmission,
   createTask,
   createUser,
+  deleteSpecialty,
   dashboardStats,
   deleteLesson,
   deleteTaskWithSubmissions,
   deleteUserCascade,
+  getLessonById,
   getSubmissionById,
   getTaskById,
   getUserById,
@@ -23,16 +27,21 @@ import {
   getUserByIdentifier,
   getUserByUsername,
   listPendingUsers,
+  listAllUserSpecialties,
   listLessons,
+  listSpecialties,
   listSubmissions,
   listTasks,
   listStudents,
   listUsers,
   setLessonStatus,
   setUserRole,
+  renameSpecialty,
+  setUserSpecialties,
   setUserStatus,
   setTaskStatus,
   touchLastSignIn,
+  getUserSpecialtyIds,
   updateSubmission,
   updateUserPassword,
 } from "./db";
@@ -73,13 +82,27 @@ function isUniqueViolation(e: unknown): boolean {
   return err?.code === "23505" || err?.cause?.code === "23505";
 }
 
+// undefined = admin (bütün ixtisaslar), [] = ixtisas atanmamış (heçbir şey).
+async function scopeFor(user: { id: number; role: string }): Promise<number[] | undefined> {
+  if (user.role === "admin") return undefined;
+  return getUserSpecialtyIds(user.id);
+}
+
+async function assertTaskScope(user: { id: number; role: string }, taskSpecialtyId: number | null) {
+  if (user.role === "admin") return;
+  const ids = await getUserSpecialtyIds(user.id);
+  if (ids.length === 0 || (taskSpecialtyId !== null && !ids.includes(taskSpecialtyId))) {
+    throw new TRPCError({ code: "FORBIDDEN", message: "Bu tapşırıq sizin ixtisasınıza aid deyil" });
+  }
+}
+
 export const appRouter = router({
   system: systemRouter,
   auth: router({
-    me: publicProcedure.query((o) => {
+    me: publicProcedure.query(async (o) => {
       if (!o.ctx.user) return null;
       const { passwordHash: _omit, ...safe } = o.ctx.user as Record<string, unknown>;
-      return safe;
+      return { ...safe, specialtyIds: await getUserSpecialtyIds(o.ctx.user.id) };
     }),
     register: publicProcedure
       .input(z.object({
@@ -132,7 +155,7 @@ export const appRouter = router({
         ctx.res.cookie(COOKIE_NAME, token, { ...getSessionCookieOptions(ctx.req), maxAge: SESSION_MS });
         await touchLastSignIn(user.id);
         const { passwordHash: _omit, ...safe } = user as Record<string, unknown>;
-        return safe;
+        return { ...safe, specialtyIds: await getUserSpecialtyIds(user.id) };
       }),
     logout: publicProcedure.mutation(({ ctx }) => {
       ctx.res.clearCookie(COOKIE_NAME, { ...getSessionCookieOptions(ctx.req), maxAge: -1 });
@@ -152,10 +175,13 @@ export const appRouter = router({
   }),
   admin: router({
     users: adminProcedure.input(pageInput).query(async ({ input }) => {
-      const rows = await listUsers(input?.limit, input?.offset);
+      const [rows, assignments] = await Promise.all([listUsers(input?.limit, input?.offset), listAllUserSpecialties()]);
       return rows.map((u) => {
         const { passwordHash: _omit, ...safe } = u as Record<string, unknown>;
-        return safe;
+        return {
+          ...safe,
+          specialtyIds: assignments.filter((a) => a.userId === u.id).map((a) => a.specialtyId),
+        };
       });
     }),
     pending: adminProcedure.input(pageInput).query(async ({ input }) => {
@@ -229,54 +255,112 @@ export const appRouter = router({
         return { success: true } as const;
       }),
   }),
+  specialties: router({
+    list: adminProcedure.query(() => listSpecialties()),
+    assignments: adminProcedure.query(() => listAllUserSpecialties()),
+    create: adminProcedure
+      .input(z.object({ name: z.string().min(1).max(120) }))
+      .mutation(async ({ input }) => {
+        try {
+          return await createSpecialty(input.name);
+        } catch (e) {
+          if (isUniqueViolation(e)) throw new TRPCError({ code: "CONFLICT", message: "Bu ixtisas artıq mövcuddur" });
+          throw e;
+        }
+      }),
+    rename: adminProcedure
+      .input(z.object({ id: z.number(), name: z.string().min(1).max(120) }))
+      .mutation(async ({ input }) => {
+        try {
+          await renameSpecialty(input.id, input.name);
+          return { success: true } as const;
+        } catch (e) {
+          if (isUniqueViolation(e)) throw new TRPCError({ code: "CONFLICT", message: "Bu ixtisas artıq mövcuddur" });
+          throw e;
+        }
+      }),
+    remove: adminProcedure.input(z.object({ id: z.number() })).mutation(async ({ input }) => {
+      if (await countSpecialtyUsage(input.id) > 0) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Bu ixtisasa bağlı istifadəçi, tapşırıq və ya dərs var" });
+      }
+      await deleteSpecialty(input.id);
+      return { success: true } as const;
+    }),
+    setForUser: adminProcedure
+      .input(z.object({ userId: z.number(), specialtyIds: z.array(z.number().int()) }))
+      .mutation(async ({ input }) => {
+        await requireUser(input.userId);
+        await setUserSpecialties(input.userId, input.specialtyIds);
+        return { success: true } as const;
+      }),
+  }),
   dashboard: protectedProcedure.query(async ({ ctx }) => {
     const staff = isStaff(ctx.user.role);
+    const specialtyIds = await scopeFor(ctx.user);
     if (staff) {
       const [tasks, submissions, lessons] = await Promise.all([
-        listTasks({ userId: ctx.user.id, staff }),
-        listSubmissions(undefined),
-        listLessons(),
+        listTasks({ userId: ctx.user.id, staff, specialtyIds }),
+        listSubmissions(undefined, undefined, undefined, specialtyIds),
+        listLessons(false, undefined, undefined, specialtyIds),
       ]);
-      return { stats: await dashboardStats({ userId: ctx.user.id, staff }), tasks, lessons, submissions };
+      return { stats: await dashboardStats({ userId: ctx.user.id, staff, specialtyIds }), tasks, lessons, submissions };
     }
+    const studentSpecialties = (await getUserSpecialtyIds(ctx.user.id)) ?? [];
     const [tasks, submissions, lessons] = await Promise.all([
-      listTasks({ userId: ctx.user.id, onlyUnexpired: true }),
+      listTasks({ userId: ctx.user.id, onlyUnexpired: true, specialtyIds: studentSpecialties }),
       listSubmissions(ctx.user.id),
-      listLessons(),
+      listLessons(false, undefined, undefined, studentSpecialties),
     ]);
-    const stats = await dashboardStats({ userId: ctx.user.id, prefetched: { tasks, submissions } });
+    const stats = await dashboardStats({ userId: ctx.user.id, specialtyIds: studentSpecialties, prefetched: { tasks, submissions } });
     return { stats, tasks, lessons, submissions };
   }),
   students: router({
-    list: mentorProcedure.query(() => listStudents()),
+    list: mentorProcedure.query(async ({ ctx }) => listStudents(await scopeFor(ctx.user))),
   }),
   tasks: router({
-    list: protectedProcedure.input(pageInput).query(({ ctx, input }) =>
-      isStaff(ctx.user.role)
-        ? listTasks({ userId: ctx.user.id, staff: true, limit: input?.limit, offset: input?.offset })
-        : listTasks({ userId: ctx.user.id, onlyUnexpired: true, limit: input?.limit, offset: input?.offset })
+    list: protectedProcedure.input(pageInput).query(async ({ ctx, input }) => {
+      const specialtyIds = await scopeFor(ctx.user);
+      return isStaff(ctx.user.role)
+        ? listTasks({ userId: ctx.user.id, staff: true, specialtyIds, limit: input?.limit, offset: input?.offset })
+        : listTasks({ userId: ctx.user.id, onlyUnexpired: true, specialtyIds: specialtyIds ?? [], limit: input?.limit, offset: input?.offset });
+    }),
+    listAll: mentorProcedure.input(pageInput).query(async ({ ctx, input }) =>
+      listTasks({ includeArchived: true, specialtyIds: await scopeFor(ctx.user), limit: input?.limit, offset: input?.offset })
     ),
-    listAll: mentorProcedure.input(pageInput).query(({ input }) => listTasks({ includeArchived: true, limit: input?.limit, offset: input?.offset })),
     create: mentorProcedure
-      .input(z.object({ title: z.string().min(3), description: z.string().min(3), dueAt: z.string().optional(), allowedTypes: z.array(z.string()).optional(), assigneeIds: z.array(z.number().int()).optional() }))
-      .mutation(({ ctx, input }) => {
+      .input(z.object({ title: z.string().min(3), description: z.string().min(3), dueAt: z.string().optional(), allowedTypes: z.array(z.string()).optional(), assigneeIds: z.array(z.number().int()).optional(), specialtyId: z.number().int().nullable().optional() }))
+      .mutation(async ({ ctx, input }) => {
         let dueAt: Date | null = null;
         if (input.dueAt) {
           dueAt = new Date(input.dueAt);
           if (Number.isNaN(dueAt.getTime())) throw new TRPCError({ code: "BAD_REQUEST", message: "Son tarix yanlışdır" });
           if (dueAt.getTime() < Date.now()) throw new TRPCError({ code: "BAD_REQUEST", message: "Son tarix keçmişdə ola bilməz" });
         }
-        return createTask({ title: input.title, description: input.description, dueAt, status: "active", allowedTypes: input.allowedTypes ?? DEFAULT_ALLOWED_TYPES, assigneeIds: input.assigneeIds?.length ? input.assigneeIds : null, createdBy: ctx.user.id });
+        const ids = await getUserSpecialtyIds(ctx.user.id);
+        let specialtyId: number | null = null;
+        if (ctx.user.role === "admin") {
+          specialtyId = input.specialtyId ?? null;
+        } else {
+          if (ids.length === 0) throw new TRPCError({ code: "FORBIDDEN", message: "Sizə ixtisas təyin edilməyib" });
+          specialtyId = input.specialtyId && ids.includes(input.specialtyId) ? input.specialtyId : ids[0];
+        }
+        return createTask({ title: input.title, description: input.description, dueAt, specialtyId, status: "active", allowedTypes: input.allowedTypes ?? DEFAULT_ALLOWED_TYPES, assigneeIds: input.assigneeIds?.length ? input.assigneeIds : null, createdBy: ctx.user.id });
       }),
     setStatus: mentorProcedure
       .input(z.object({ id: z.number(), status: z.enum(["active", "archived"]) }))
-      .mutation(async ({ input }) => {
+      .mutation(async ({ ctx, input }) => {
+        const task = await getTaskById(input.id);
+        if (!task) throw new TRPCError({ code: "NOT_FOUND", message: "Tapşırıq tapılmadı" });
+        await assertTaskScope(ctx.user, task.specialtyId);
         await setTaskStatus(input.id, input.status);
         return { success: true } as const;
       }),
     remove: mentorProcedure
       .input(z.object({ id: z.number() }))
-      .mutation(async ({ input }) => {
+      .mutation(async ({ ctx, input }) => {
+        const task = await getTaskById(input.id);
+        if (!task) throw new TRPCError({ code: "NOT_FOUND", message: "Tapşırıq tapılmadı" });
+        await assertTaskScope(ctx.user, task.specialtyId);
         const pending = await countPendingSubmissionsByTask(input.id);
         if (pending > 0) {
           throw new TRPCError({ code: "BAD_REQUEST", message: "Qiymətləndirilməmiş təhvil var — əvvəlcə hamısını qiymətləndir" });
@@ -286,8 +370,10 @@ export const appRouter = router({
       }),
   }),
   submissions: router({
-    list: protectedProcedure.input(pageInput).query(({ ctx, input }) =>
-      listSubmissions(isStaff(ctx.user.role) ? undefined : ctx.user.id, input?.limit, input?.offset)
+    list: protectedProcedure.input(pageInput).query(async ({ ctx, input }) =>
+      isStaff(ctx.user.role)
+        ? listSubmissions(undefined, input?.limit, input?.offset, await scopeFor(ctx.user))
+        : listSubmissions(ctx.user.id, input?.limit, input?.offset)
     ),
     create: protectedProcedure
       .input(z.object({ taskId: z.number(), note: z.string().optional(), fileName: z.string().optional(), fileData: z.string().optional(), fileType: z.string().optional() }))
@@ -301,6 +387,12 @@ export const appRouter = router({
         }
         const task = await getTaskById(input.taskId);
         if (!task) throw new TRPCError({ code: "NOT_FOUND", message: "Tapşırıq tapılmadı" });
+        if (task.specialtyId !== null) {
+          const mine = await getUserSpecialtyIds(ctx.user.id);
+          if (!mine.includes(task.specialtyId)) {
+            throw new TRPCError({ code: "FORBIDDEN", message: "Bu tapşırıq sizin ixtisasınıza aid deyil" });
+          }
+        }
         if (task.status !== "active") {
           throw new TRPCError({ code: "BAD_REQUEST", message: "Tapşırıq arxivdədir — təhvil bağlıdır" });
         }
@@ -346,9 +438,11 @@ export const appRouter = router({
       }),
     review: mentorProcedure
       .input(z.object({ id: z.number(), feedback: z.string().optional(), grade: z.number().int().min(0).max(10) }))
-      .mutation(async ({ input }) => {
+      .mutation(async ({ ctx, input }) => {
         const sub = await getSubmissionById(input.id);
         if (!sub) throw new TRPCError({ code: "NOT_FOUND", message: "Təhvil tapılmadı" });
+        const task = await getTaskById(sub.taskId);
+        await assertTaskScope(ctx.user, task?.specialtyId ?? null);
         return updateSubmission(input.id, input.feedback, input.grade);
       }),
     download: protectedProcedure
@@ -359,16 +453,24 @@ export const appRouter = router({
         if (!isStaff(ctx.user.role) && sub.studentId !== ctx.user.id) {
           throw new TRPCError({ code: "FORBIDDEN", message: "Bu faylı endirə bilməzsiniz" });
         }
+        if (isStaff(ctx.user.role)) {
+          const task = await getTaskById(sub.taskId);
+          await assertTaskScope(ctx.user, task?.specialtyId ?? null);
+        }
         if (!sub.fileData) throw new TRPCError({ code: "NOT_FOUND", message: "Fayl artıq silinib" });
         return { fileName: sub.fileName, fileType: sub.fileType, fileData: sub.fileData };
       }),
   }),
   lessons: router({
-    list: protectedProcedure.input(pageInput).query(({ input }) => listLessons(false, input?.limit, input?.offset)),
-    listAll: mentorProcedure.input(pageInput).query(({ input }) => listLessons(true, input?.limit, input?.offset)),
+    list: protectedProcedure.input(pageInput).query(async ({ ctx, input }) =>
+      listLessons(false, input?.limit, input?.offset, await scopeFor(ctx.user))
+    ),
+    listAll: mentorProcedure.input(pageInput).query(async ({ ctx, input }) =>
+      listLessons(true, input?.limit, input?.offset, await scopeFor(ctx.user))
+    ),
     create: mentorProcedure
-      .input(z.object({ title: z.string().min(1), instructor: z.string().min(1), track: z.string().min(1), room: z.string().optional(), startsAt: z.string(), endsAt: z.string() }))
-      .mutation(({ ctx, input }) => {
+      .input(z.object({ title: z.string().min(1), instructor: z.string().min(1), track: z.string().min(1), room: z.string().optional(), startsAt: z.string(), endsAt: z.string(), specialtyId: z.number().int().nullable().optional() }))
+      .mutation(async ({ ctx, input }) => {
         const startsAt = new Date(input.startsAt);
         const endsAt = new Date(input.endsAt);
         if (Number.isNaN(startsAt.getTime()) || Number.isNaN(endsAt.getTime())) {
@@ -377,17 +479,31 @@ export const appRouter = router({
         if (endsAt.getTime() <= startsAt.getTime()) {
           throw new TRPCError({ code: "BAD_REQUEST", message: "Bitiş başlanğıcdan sonra olmalıdır" });
         }
-        return createLesson({ title: input.title, instructor: input.instructor, track: input.track, room: input.room ?? null, startsAt, endsAt, status: "active", createdBy: ctx.user.id });
+        const ids = await getUserSpecialtyIds(ctx.user.id);
+        let specialtyId: number | null = null;
+        if (ctx.user.role === "admin") {
+          specialtyId = input.specialtyId ?? null;
+        } else {
+          if (ids.length === 0) throw new TRPCError({ code: "FORBIDDEN", message: "Sizə ixtisas təyin edilməyib" });
+          specialtyId = input.specialtyId && ids.includes(input.specialtyId) ? input.specialtyId : ids[0];
+        }
+        return createLesson({ title: input.title, instructor: input.instructor, track: input.track, room: input.room ?? null, startsAt, endsAt, specialtyId, status: "active", createdBy: ctx.user.id });
       }),
     setStatus: mentorProcedure
       .input(z.object({ id: z.number(), status: z.enum(["active", "archived"]) }))
-      .mutation(async ({ input }) => {
+      .mutation(async ({ ctx, input }) => {
+        const lesson = await getLessonById(input.id);
+        if (!lesson) throw new TRPCError({ code: "NOT_FOUND", message: "Dərs tapılmadı" });
+        await assertTaskScope(ctx.user, lesson.specialtyId);
         await setLessonStatus(input.id, input.status);
         return { success: true } as const;
       }),
     remove: mentorProcedure
       .input(z.object({ id: z.number() }))
-      .mutation(async ({ input }) => {
+      .mutation(async ({ ctx, input }) => {
+        const lesson = await getLessonById(input.id);
+        if (!lesson) throw new TRPCError({ code: "NOT_FOUND", message: "Dərs tapılmadı" });
+        await assertTaskScope(ctx.user, lesson.specialtyId);
         await deleteLesson(input.id);
         return { success: true } as const;
       }),

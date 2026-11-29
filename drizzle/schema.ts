@@ -1,10 +1,23 @@
-import { integer, pgEnum, pgTable, serial, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/pg-core";
+import { integer, pgEnum, pgTable, primaryKey, serial, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/pg-core";
 
 export const roleEnum = pgEnum("role", ["admin", "mentor", "student"]);
 export const accountStatusEnum = pgEnum("account_status", ["pending", "approved", "rejected"]);
 export const taskStatusEnum = pgEnum("task_status", ["active", "archived"]);
 export const lessonStatusEnum = pgEnum("lesson_status", ["active", "archived"]);
 export const submissionStatusEnum = pgEnum("submission_status", ["submitted", "reviewed", "returned"]);
+
+export const specialties = pgTable("specialties", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 120 }).notNull().unique(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export const userSpecialties = pgTable("user_specialties", {
+  userId: integer("userId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  specialtyId: integer("specialtyId").notNull().references(() => specialties.id, { onDelete: "cascade" }),
+}, (table) => ({
+  pk: primaryKey({ columns: [table.userId, table.specialtyId] }),
+}));
 
 export const users = pgTable("users", {
   id: serial("id").primaryKey(),
@@ -30,6 +43,7 @@ export const tasks = pgTable("tasks", {
   status: taskStatusEnum("status").default("active").notNull(),
   allowedTypes: text("allowedTypes").array(),
   assigneeIds: integer("assigneeIds").array(),
+  specialtyId: integer("specialtyId").references(() => specialties.id, { onDelete: "set null" }),
   createdBy: integer("createdBy").notNull().references(() => users.id, { onDelete: "cascade" }),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 });
@@ -62,6 +76,7 @@ export const lessons = pgTable("lessons", {
   startsAt: timestamp("startsAt").notNull(),
   endsAt: timestamp("endsAt").notNull(),
   status: lessonStatusEnum("status").default("active").notNull(),
+  specialtyId: integer("specialtyId").references(() => specialties.id, { onDelete: "set null" }),
   createdBy: integer("createdBy").notNull().references(() => users.id, { onDelete: "cascade" }),
 });
 

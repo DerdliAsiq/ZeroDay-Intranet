@@ -1,6 +1,9 @@
-import { and, desc, eq, ne, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { InsertLesson, InsertSubmission, InsertTask, InsertUser, lessons, submissions, tasks, users } from "../drizzle/schema";
+import {
+  InsertLesson, InsertSubmission, InsertTask, InsertUser,
+  lessons, specialties, submissions, tasks, userSpecialties, users,
+} from "../drizzle/schema";
 
 export type AccountStatus = "pending" | "approved" | "rejected";
 
@@ -16,6 +19,73 @@ export async function getDb() {
     }
   }
   return _db;
+}
+
+export async function listSpecialties() {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(specialties).orderBy(specialties.name);
+}
+
+export async function createSpecialty(name: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  const rows = await db.insert(specialties).values({ name: name.trim() }).returning();
+  return rows[0];
+}
+
+export async function renameSpecialty(id: number, name: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  return db.update(specialties).set({ name: name.trim() }).where(eq(specialties.id, id));
+}
+
+export async function countSpecialtyUsage(id: number) {
+  const db = await getDb();
+  if (!db) return 0;
+  const [t, l, u] = await Promise.all([
+    db.select({ n: sql<number>`count(*)` }).from(tasks).where(eq(tasks.specialtyId, id)),
+    db.select({ n: sql<number>`count(*)` }).from(lessons).where(eq(lessons.specialtyId, id)),
+    db.select({ n: sql<number>`count(*)` }).from(userSpecialties).where(eq(userSpecialties.specialtyId, id)),
+  ]);
+  return Number(t[0]?.n ?? 0) + Number(l[0]?.n ?? 0) + Number(u[0]?.n ?? 0);
+}
+
+export async function deleteSpecialty(id: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  return db.delete(specialties).where(eq(specialties.id, id));
+}
+
+export async function getUserSpecialtyIds(userId: number): Promise<number[]> {
+  const db = await getDb();
+  if (!db) return [];
+  const rows = await db
+    .select({ specialtyId: userSpecialties.specialtyId })
+    .from(userSpecialties)
+    .where(eq(userSpecialties.userId, userId));
+  return rows.map((r) => r.specialtyId);
+}
+
+export async function listAllUserSpecialties() {
+  const db = await getDb();
+  if (!db) return [];
+  return db
+    .select({ userId: userSpecialties.userId, specialtyId: userSpecialties.specialtyId, name: specialties.name })
+    .from(userSpecialties)
+    .leftJoin(specialties, eq(userSpecialties.specialtyId, specialties.id));
+}
+
+export async function setUserSpecialties(userId: number, specialtyIds: number[]) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  return db.transaction(async (tx) => {
+    await tx.delete(userSpecialties).where(eq(userSpecialties.userId, userId));
+    const unique = Array.from(new Set(specialtyIds));
+    if (unique.length) {
+      await tx.insert(userSpecialties).values(unique.map((specialtyId) => ({ userId, specialtyId })));
+    }
+  });
 }
 
 export async function getUserById(id: number) {
@@ -85,14 +155,18 @@ export async function setUserRole(id: number, role: "admin" | "mentor" | "studen
   return db.update(users).set({ role }).where(eq(users.id, id));
 }
 
-export async function listStudents() {
+export async function listStudents(specialtyIds?: number[]) {
   const db = await getDb();
   if (!db) return [];
-  return db
+  if (specialtyIds !== undefined && specialtyIds.length === 0) return [];
+  const base = db
     .select({ id: users.id, name: users.name, email: users.email })
     .from(users)
-    .where(eq(users.role, "student"))
-    .orderBy(users.name);
+    .leftJoin(userSpecialties, eq(userSpecialties.userId, users.id));
+  const where = specialtyIds === undefined
+    ? eq(users.role, "student")
+    : and(eq(users.role, "student"), inArray(userSpecialties.specialtyId, specialtyIds));
+  return base.where(where).orderBy(users.name).groupBy(users.id, users.name, users.email);
 }
 
 export async function updateUserPassword(id: number, passwordHash: string) {
@@ -133,12 +207,19 @@ export async function deleteUserCascade(id: number) {
 }
 
 export async function listTasks(
-  opts: { includeArchived?: boolean; userId?: number; staff?: boolean; onlyUnexpired?: boolean; limit?: number; offset?: number } = {}
+  opts: { includeArchived?: boolean; userId?: number; staff?: boolean; onlyUnexpired?: boolean; limit?: number; offset?: number; specialtyIds?: number[] } = {}
 ) {
   const db = await getDb();
   if (!db) return [];
   const limit = opts.limit ?? DEFAULT_LIST_LIMIT;
   const conds = [];
+  if (opts.specialtyIds !== undefined) {
+    conds.push(
+      opts.specialtyIds.length
+        ? sql`("tasks"."specialtyId" IS NULL OR "tasks"."specialtyId" = ANY(${opts.specialtyIds}))`
+        : sql`1 = 0`
+    );
+  }
   if (!opts.includeArchived) conds.push(eq(tasks.status, "active"));
   if (opts.onlyUnexpired) conds.push(sql`("tasks"."dueAt" IS NULL OR "tasks"."dueAt" >= now())`);
   if (!opts.staff && opts.userId !== undefined) {
@@ -196,7 +277,7 @@ export async function getSubmissionById(id: number) {
   return r[0];
 }
 
-export async function listSubmissions(studentId?: number, limit = DEFAULT_LIST_LIMIT, offset = 0) {
+export async function listSubmissions(studentId?: number, limit = DEFAULT_LIST_LIMIT, offset = 0, specialtyIds?: number[]) {
   const db = await getDb();
   if (!db) return [];
   const base = db
@@ -217,11 +298,18 @@ export async function listSubmissions(studentId?: number, limit = DEFAULT_LIST_L
       studentEmail: users.email,
       taskTitle: tasks.title,
       taskStatus: tasks.status,
+      taskSpecialtyId: tasks.specialtyId,
     })
     .from(submissions)
     .leftJoin(users, eq(submissions.studentId, users.id))
     .leftJoin(tasks, eq(submissions.taskId, tasks.id));
   if (studentId) return base.where(eq(submissions.studentId, studentId)).orderBy(desc(submissions.submittedAt)).limit(limit).offset(offset);
+  if (specialtyIds !== undefined) {
+    const cond = specialtyIds.length
+      ? sql`("tasks"."specialtyId" IS NULL OR "tasks"."specialtyId" = ANY(${specialtyIds}))`
+      : sql`1 = 0`;
+    return base.where(cond).orderBy(desc(submissions.submittedAt)).limit(limit).offset(offset);
+  }
   return base.orderBy(desc(submissions.submittedAt)).limit(limit).offset(offset);
 }
 
@@ -231,11 +319,33 @@ export async function createSubmission(v: InsertSubmission) {
   return db.insert(submissions).values(v);
 }
 
-export async function listLessons(includeArchived = false, limit = DEFAULT_LIST_LIMIT, offset = 0) {
+export async function listLessons(includeArchived = false, limit = DEFAULT_LIST_LIMIT, offset = 0, specialtyIds?: number[]) {
   const db = await getDb();
   if (!db) return [];
-  if (includeArchived) return db.select().from(lessons).orderBy(lessons.startsAt).limit(limit).offset(offset);
-  return db.select().from(lessons).where(eq(lessons.status, "active")).orderBy(lessons.startsAt).limit(limit).offset(offset);
+  const conds = [];
+  if (!includeArchived) conds.push(eq(lessons.status, "active"));
+  if (specialtyIds !== undefined) {
+    conds.push(
+      specialtyIds.length
+        ? sql`("lessons"."specialtyId" IS NULL OR "lessons"."specialtyId" = ANY(${specialtyIds}))`
+        : sql`1 = 0`
+    );
+  }
+  if (conds.length === 0) return db.select().from(lessons).orderBy(lessons.startsAt).limit(limit).offset(offset);
+  return db
+    .select()
+    .from(lessons)
+    .where(conds.length === 1 ? conds[0] : and(...conds))
+    .orderBy(lessons.startsAt)
+    .limit(limit)
+    .offset(offset);
+}
+
+export async function getLessonById(id: number) {
+  const db = await getDb();
+  if (!db) return undefined;
+  const r = await db.select().from(lessons).where(eq(lessons.id, id)).limit(1);
+  return r[0];
 }
 
 export async function setLessonStatus(id: number, status: "active" | "archived") {
@@ -273,24 +383,48 @@ export async function updateSubmission(id: number, feedback: string | undefined,
 }
 
 export async function dashboardStats(
-  opts: { userId?: number; staff?: boolean; prefetched?: { tasks?: { id: number }[]; submissions?: { taskId: number }[] } } = {}
+  opts: { userId?: number; staff?: boolean; specialtyIds?: number[]; prefetched?: { tasks?: { id: number }[]; submissions?: { taskId: number }[] } } = {}
 ) {
   const db = await getDb();
   if (!db) return { tasks: 0, submissions: 0, lessons: 0, students: 0 };
+
+  const scope = (column: string, ids?: number[]) => {
+    if (ids === undefined) return undefined;
+    if (ids.length === 0) return sql`1 = 0`;
+    return sql`(${sql.raw(column)} IS NULL OR ${sql.raw(column)} = ANY(${ids}))`;
+  };
+  const combine = (base: ReturnType<typeof eq>, extra?: ReturnType<typeof sql>) =>
+    extra === undefined ? base : and(base, extra);
+
+  const ids = opts.specialtyIds;
   if (opts.staff || opts.userId === undefined) {
+    const taskCond = combine(eq(tasks.status, "active"), scope('"tasks"."specialtyId"', ids));
+    const subCond = scope('"tasks"."specialtyId"', ids);
+    const lessonCond = combine(eq(lessons.status, "active"), scope('"lessons"."specialtyId"', ids));
     const [t, s, l, u] = await Promise.all([
-      db.select({ n: sql<number>`count(*)` }).from(tasks).where(eq(tasks.status, "active")),
-      db.select({ n: sql<number>`count(*)` }).from(submissions),
-      db.select({ n: sql<number>`count(*)` }).from(lessons).where(eq(lessons.status, "active")),
-      db.select({ n: sql<number>`count(*)` }).from(users).where(eq(users.role, "student")),
+      db.select({ n: sql<number>`count(*)` }).from(tasks).where(taskCond),
+      subCond === undefined
+        ? db.select({ n: sql<number>`count(*)` }).from(submissions)
+        : db.select({ n: sql<number>`count(*)` }).from(submissions).leftJoin(tasks, eq(submissions.taskId, tasks.id)).where(subCond),
+      db.select({ n: sql<number>`count(*)` }).from(lessons).where(lessonCond),
+      ids === undefined
+        ? db.select({ n: sql<number>`count(*)` }).from(users).where(eq(users.role, "student"))
+        : ids.length === 0
+          ? db.select({ n: sql<number>`count(*)` }).from(users).where(sql`1 = 0`)
+          : db.select({ n: sql<number>`count(*)` }).from(users).leftJoin(userSpecialties, eq(userSpecialties.userId, users.id))
+              .where(and(eq(users.role, "student"), inArray(userSpecialties.specialtyId, ids))),
     ]);
     return { tasks: Number(t[0]?.n ?? 0), submissions: Number(s[0]?.n ?? 0), lessons: Number(l[0]?.n ?? 0), students: Number(u[0]?.n ?? 0) };
   }
-  const visibleTasks = opts.prefetched?.tasks ?? (await listTasks({ userId: opts.userId, onlyUnexpired: true }));
+  const visibleTasks = opts.prefetched?.tasks ?? (await listTasks({ userId: opts.userId, onlyUnexpired: true, specialtyIds: ids }));
   const ownSubmissions = opts.prefetched?.submissions ?? (await listSubmissions(opts.userId));
+  const lessonCond = combine(eq(lessons.status, "active"), scope('"lessons"."specialtyId"', ids));
   const [l, u] = await Promise.all([
-    db.select({ n: sql<number>`count(*)` }).from(lessons).where(eq(lessons.status, "active")),
-    db.select({ n: sql<number>`count(*)` }).from(users).where(eq(users.role, "student")),
+    db.select({ n: sql<number>`count(*)` }).from(lessons).where(lessonCond),
+    ids === undefined || ids.length === 0
+      ? db.select({ n: sql<number>`count(*)` }).from(users).where(eq(users.role, "student"))
+      : db.select({ n: sql<number>`count(*)` }).from(users).leftJoin(userSpecialties, eq(userSpecialties.userId, users.id))
+          .where(and(eq(users.role, "student"), inArray(userSpecialties.specialtyId, ids))),
   ]);
   return { tasks: visibleTasks.length, submissions: ownSubmissions.length, lessons: Number(l[0]?.n ?? 0), students: Number(u[0]?.n ?? 0) };
 }

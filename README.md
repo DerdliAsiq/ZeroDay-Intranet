@@ -50,6 +50,15 @@ pnpm dev               # http://localhost:3000
 
 Tapşırıq yaradarkən icazəli fayl tipleri ve təyinli tələbələr aramalı siyahıdan seçilir (boş = hamıya); `.exe` türevleri her durumda yasaktır. Son tarix keçmişdə ola bilməz; dərsdə bitiş başlanğıcdan sonra olmalıdır. Son tarix keçən task'a təhvil bağlanır. Siyahılar 200 kayıtla sınırlıdır. Qiymət verilən təhvilin dosya içeriği DB'den otomatik silinir (yer açılır). Dashboard sayaçları role göredir (tələbə öz kapsamını görür). `/robots.txt` arama motorlarına kapalıdır. İdarəetmə cədvəlində tələbə ad-soyadı görünür; Hamısı/Gözləyən/Baxılan filtri ve axtarış vardır. Qiymətləndirilməmiş təhvili olan tapşırıq silinemez (əvvəlcə hamısını qiymətləndir — qiymət 0-10 məcburidir, qiymətsiz `Qəbul` yoxdur); hamısı qiymətləndirilibsə silinəndə təhvillər də silinir. İstifadəçi silinəndə task/təhvil/dərsləri ilə birlikdə silinir (öz hesabı bloklanır). Arxivlənən taskın qiymət+rəyi tələbədə `Arxiv və bitmiş qiymətlərim` yerində qalır. Deadline keçmiş təhvilsiz task tələbədən gizlənir (staff görməyə davam edir).
 
+## İxtisas bazlı ayırma
+
+- Admin **İstifadəçilər** sekmesinde ixtisasları yaradır/adlandırır/silər (istifadəçi, tapşırıq və ya dərs bağlıdırsa silinmez) və hər istifadəçiyə ixtisas atar.
+- **Mentor** tek ixtisasa bağlanır; **tələbə** birden çox ixtisasa bağlana bilər. Admin ixtisas atanmaz və hamısını görür.
+- Mentorun yaradığı tapşırıq/dərs avtomatik onun ixtisasına bağlanır. Admin `Hamıya (ümumi)` seçeneğiyle `specialtyId = null` tapşırıq/dərs oluşturabilir.
+- Mentor yalnız **öz ixtisası + ümumi** tapşırıqları/təhvilləri/dərsləri görür, qiymətləndirir və fayl endirir. Başqa ixtisasın təhvilini qiymətləndirə bilməz (`FORBIDDEN`).
+- Tələbə öz ixtisaslarının + ümumi tapşırıqları görür; atanmamış mentora heçbir tapşırıq/təhvil açılmaz.
+- Yanlış ixtisaslı tələbə başqa ixtisasın tapşırığına təhvil verə bilməz.
+
 ## Öz-hesab açma (self-registration)
 
 - Tələbələr giriş ekranından **Kayıt ol** ilə Ad Soyad + İstifadəçi adı + Şifrə (+ opsiyonel email) göndərir; hesab `pending` olur və session açılmaz.

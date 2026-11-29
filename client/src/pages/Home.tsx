@@ -94,7 +94,7 @@ export default function Home() {
   const createTask = trpc.tasks.create.useMutation({
     onSuccess: () => {
       toast.success("Tapşırıq yaradıldı");
-      setTask({ title: "", description: "", dueAt: "", allowedTypes: ["pdf", "docx", "zip", "txt", "md", "png", "jpg"], assigneeIds: [] });
+      setTask({ title: "", description: "", dueAt: "", allowedTypes: ["pdf", "docx", "zip", "txt", "md", "png", "jpg"], assigneeIds: [], specialtyId: null });
       dash.refetch();
     },
     onError: (e) => toast.error(e.message),
@@ -102,7 +102,7 @@ export default function Home() {
   const createLesson = trpc.lessons.create.useMutation({
     onSuccess: () => {
       toast.success("Dərs əlavə edildi");
-      setLesson({ title: "", instructor: "", track: "", room: "", startsAt: "", endsAt: "" });
+      setLesson({ title: "", instructor: "", track: "", room: "", startsAt: "", endsAt: "", specialtyId: null });
       dash.refetch();
     },
     onError: (e) => toast.error(e.message),
@@ -114,6 +114,7 @@ export default function Home() {
   const isStaffUser = user?.role === "admin" || user?.role === "mentor";
   const [subLimit, setSubLimit] = useState(200);
   const allSubs = trpc.submissions.list.useQuery({ limit: subLimit }, { enabled: isStaffUser });
+  const specialtyList = trpc.specialties.list.useQuery(undefined, { enabled: user?.role === "admin" });
   const allTasks = trpc.tasks.listAll.useQuery(undefined, { enabled: isStaffUser });
   const allLessons = trpc.lessons.listAll.useQuery(undefined, { enabled: isStaffUser });
   const refreshAll = () => { dash.refetch(); allTasks.refetch(); allLessons.refetch(); };
@@ -133,7 +134,7 @@ export default function Home() {
     onSuccess: () => { toast.success("Silindi"); refreshAll(); },
     onError: (e) => toast.error(e.message),
   });
-  const [task, setTask] = useState({ title: "", description: "", dueAt: "", allowedTypes: ["pdf", "docx", "zip", "txt", "md", "png", "jpg"], assigneeIds: [] as number[] });
+  const [task, setTask] = useState({ title: "", description: "", dueAt: "", allowedTypes: ["pdf", "docx", "zip", "txt", "md", "png", "jpg"], assigneeIds: [] as number[], specialtyId: null as number | null });
   const [grades, setGrades] = useState<Record<number, string>>({});
   const [feedbacks, setFeedbacks] = useState<Record<number, string>>({});
   const [subFilter, setSubFilter] = useState<"all" | "submitted" | "reviewed">("all");
@@ -145,7 +146,7 @@ export default function Home() {
   const toggleType = (ext: string) => {
     setTask((t) => (t.allowedTypes.includes(ext) ? { ...t, allowedTypes: t.allowedTypes.filter((x) => x !== ext) } : { ...t, allowedTypes: [...t.allowedTypes, ext] }));
   };
-  const [lesson, setLesson] = useState({ title: "", instructor: "", track: "", room: "", startsAt: "", endsAt: "" });
+  const [lesson, setLesson] = useState({ title: "", instructor: "", track: "", room: "", startsAt: "", endsAt: "", specialtyId: null as number | null });
 
   if (loading) return <div className="grid min-h-screen place-items-center bg-[#f6f8fb] text-slate-500">Sistem yüklənir...</div>;
   if (!user) return <Login />;
@@ -368,6 +369,16 @@ export default function Home() {
                     <input className="field" placeholder="Tapşırıq adı" value={task.title} onChange={(e) => setTask({ ...task, title: e.target.value })} />
                     <input className="field" type="datetime-local" value={task.dueAt} onChange={(e) => setTask({ ...task, dueAt: e.target.value })} />
                     <textarea className="field min-h-28 md:col-span-2" placeholder="Açıqlama" value={task.description} onChange={(e) => setTask({ ...task, description: e.target.value })} />
+                    {isAdmin && (
+                      <select
+                        className="field md:col-span-2"
+                        value={task.specialtyId ?? ""}
+                        onChange={(e) => setTask({ ...task, specialtyId: e.target.value ? Number(e.target.value) : null })}
+                      >
+                        <option value="">Hamıya (ümumi tapşırıq)</option>
+                        {(specialtyList.data ?? []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                      </select>
+                    )}
                     <div className="md:col-span-2">
                       <p className="mb-2 text-xs font-semibold text-slate-500">Kimə? (boş = hamıya)</p>
                       <AssigneePicker
@@ -444,6 +455,16 @@ export default function Home() {
                     <input className="field" placeholder="Məkan / link" value={lesson.room} onChange={(e) => setLesson({ ...lesson, room: e.target.value })} />
                     <input className="field" type="datetime-local" value={lesson.startsAt} onChange={(e) => setLesson({ ...lesson, startsAt: e.target.value })} />
                     <input className="field" type="datetime-local" value={lesson.endsAt} onChange={(e) => setLesson({ ...lesson, endsAt: e.target.value })} />
+                    {isAdmin && (
+                      <select
+                        className="field md:col-span-2"
+                        value={lesson.specialtyId ?? ""}
+                        onChange={(e) => setLesson({ ...lesson, specialtyId: e.target.value ? Number(e.target.value) : null })}
+                      >
+                        <option value="">Hamıya (ümumi dərs)</option>
+                        {(specialtyList.data ?? []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                      </select>
+                    )}
                     <button className="primary md:col-span-2" onClick={() => createLesson.mutate(lesson)}><Plus size={16} />Əlavə et</button>
                   </div>
                 </Card>

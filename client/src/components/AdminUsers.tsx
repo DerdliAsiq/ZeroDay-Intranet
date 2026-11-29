@@ -30,12 +30,44 @@ function PasswordField({ value, onChange, placeholder }: { value: string; onChan
   );
 }
 
+function SpecialtyPicker({
+  userId, role, selected, specialties, onSave,
+}: {
+  userId: number; role: string; selected: number[];
+  specialties: { id: number; name: string }[];
+  onSave: (userId: number, ids: number[]) => void;
+}) {
+  const toggle = (id: number) => {
+    if (selected.includes(id)) onSave(userId, selected.filter((x) => x !== id));
+    else onSave(userId, role === "mentor" ? [id] : [...selected, id]);
+  };
+  if (!specialties.length) return <span className="text-xs text-slate-400">İxtisas yoxdur</span>;
+  return (
+    <div className="flex flex-wrap gap-2">
+      {specialties.map((s) => (
+        <button
+          key={s.id}
+          type="button"
+          onClick={() => toggle(s.id)}
+          className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${selected.includes(s.id) ? "bg-emerald-500 text-white" : "bg-slate-100 text-slate-500"}`}
+        >
+          {s.name}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export default function AdminUsers() {
   const [userLimit, setUserLimit] = useState(200);
   const [pendingLimit, setPendingLimit] = useState(200);
   const users = trpc.admin.users.useQuery({ limit: userLimit });
   const pending = trpc.admin.pending.useQuery({ limit: pendingLimit });
+  const specialtyList = trpc.specialties.list.useQuery();
+  const assignments = trpc.specialties.assignments.useQuery();
   const utils = trpc.useUtils();
+  const [newSpecialty, setNewSpecialty] = useState("");
+  const [renames, setRenames] = useState<Record<number, string>>({});
   const [form, setForm] = useState({ email: "", name: "", username: "", password: "", role: "student" as "admin" | "mentor" | "student" });
   const [resetId, setResetId] = useState<number | null>(null);
   const [resetPw, setResetPw] = useState("");
@@ -79,9 +111,73 @@ export default function AdminUsers() {
     },
     onError: (e) => toast.error(e.message),
   });
+  const refreshSpecialties = () => { specialtyList.refetch(); assignments.refetch(); users.refetch(); };
+  const addSpecialty = trpc.specialties.create.useMutation({
+    onSuccess: () => { toast.success("İxtisas əlavə edildi"); setNewSpecialty(""); refreshSpecialties(); },
+    onError: (e) => toast.error(e.message),
+  });
+  const renameSpecialty = trpc.specialties.rename.useMutation({
+    onSuccess: () => { toast.success("Ad güncəlləndi"); refreshSpecialties(); },
+    onError: (e) => toast.error(e.message),
+  });
+  const removeSpecialty = trpc.specialties.remove.useMutation({
+    onSuccess: () => { toast.success("İxtisas silindi"); refreshSpecialties(); },
+    onError: (e) => toast.error(e.message),
+  });
+  const setUserSpecialties = trpc.specialties.setForUser.useMutation({
+    onSuccess: () => { toast.success("İxtisaslar yeniləndi"); refreshSpecialties(); utils.auth.me.invalidate(); },
+    onError: (e) => toast.error(e.message),
+  });
 
   return (
     <div className="grid gap-6">
+      <div className="rounded-2xl border border-slate-200 bg-white p-6">
+        <h3 className="font-bold">İxtisaslar</h3>
+        <div className="mt-4 flex gap-2">
+          <input
+            className="field"
+            placeholder="Yeni ixtisas adı"
+            value={newSpecialty}
+            onChange={(e) => setNewSpecialty(e.target.value)}
+          />
+          <button
+            className="primary !w-auto shrink-0"
+            disabled={!newSpecialty.trim() || addSpecialty.isPending}
+            onClick={() => addSpecialty.mutate({ name: newSpecialty.trim() })}
+          >
+            Əlavə et
+          </button>
+        </div>
+        <div className="mt-4 space-y-2">
+          {(specialtyList.data ?? []).map((s) => (
+            <div key={s.id} className="flex flex-wrap items-center gap-2 rounded-xl bg-slate-50 p-2">
+              <input
+                className="field !w-auto flex-1 !py-1.5 !text-xs"
+                value={renames[s.id] ?? s.name}
+                onChange={(e) => setRenames({ ...renames, [s.id]: e.target.value })}
+              />
+              <button
+                className="rounded-lg bg-slate-200 px-3 py-1.5 text-xs font-semibold"
+                onClick={() => renameSpecialty.mutate({ id: s.id, name: renames[s.id] ?? s.name })}
+              >
+                Saxla
+              </button>
+              <ConfirmButton
+                onConfirm={() => removeSpecialty.mutate({ id: s.id })}
+                className="rounded-lg bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-600"
+                armedClassName="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-bold text-white"
+                pending={removeSpecialty.isPending}
+              >
+                Sil
+              </ConfirmButton>
+            </div>
+          ))}
+          {specialtyList.isSuccess && !specialtyList.data?.length && (
+            <p className="text-sm text-slate-400">Hələ ixtisas yoxdur — yuxarıdan əlavə et.</p>
+          )}
+        </div>
+      </div>
+
       <div className="rounded-2xl border border-slate-200 bg-white p-6">
         <h3 className="font-bold">Onay bekleyen hesablar ({pending.data?.length ?? 0})</h3>
         <div className="mt-4 overflow-x-auto">
@@ -157,11 +253,12 @@ export default function AdminUsers() {
                 <th className="pb-3">İstifadəçi adı</th>
                 <th className="pb-3">Email</th>
                 <th className="pb-3">Rol</th>
+                <th className="pb-3">İxtisaslar</th>
                 <th className="pb-3">Əməl</th>
               </tr>
             </thead>
             <tbody>
-              {((users.data ?? []) as { id: number; name: string | null; username: string | null; email: string | null; role: string; status: string }[]).map((u) => (
+              {((users.data ?? []) as { id: number; name: string | null; username: string | null; email: string | null; role: string; status: string; specialtyIds: number[] }[]).map((u) => (
                 <tr key={u.id} className="border-b border-slate-50">
                   <td className="py-3 font-semibold">{u.name}</td>
                   <td className="py-3 text-slate-500">{u.username || "—"}</td>
@@ -176,6 +273,19 @@ export default function AdminUsers() {
                       <option value="mentor">Mentor</option>
                       <option value="admin">Administrator</option>
                     </select>
+                  </td>
+                  <td className="py-3">
+                    {u.role === "admin" ? (
+                      <span className="text-xs text-slate-400">Hamısı</span>
+                    ) : (
+                      <SpecialtyPicker
+                        userId={u.id}
+                        role={u.role}
+                        selected={u.specialtyIds ?? []}
+                        specialties={(specialtyList.data ?? []) as { id: number; name: string }[]}
+                        onSave={(id, ids) => setUserSpecialties.mutate({ userId: id, specialtyIds: ids })}
+                      />
+                    )}
                   </td>
                   <td className="py-3">
                     <div className="flex flex-wrap gap-2">

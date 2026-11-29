@@ -14,6 +14,8 @@ export function useAuth() {
     },
   });
 
+  const registerMutation = trpc.auth.register.useMutation();
+
   const logoutMutation = trpc.auth.logout.useMutation({
     onSuccess: () => {
       utils.auth.me.setData(undefined, null);
@@ -21,12 +23,19 @@ export function useAuth() {
   });
 
   const login = useCallback(
-    async (email: string, password: string) => {
-      const user = await loginMutation.mutateAsync({ email, password });
+    async (identifier: string, password: string) => {
+      const user = await loginMutation.mutateAsync({ identifier, password });
       await utils.auth.me.invalidate();
       return user;
     },
     [loginMutation, utils]
+  );
+
+  const register = useCallback(
+    async (input: { name: string; username: string; password: string; email?: string }) => {
+      return registerMutation.mutateAsync(input);
+    },
+    [registerMutation]
   );
 
   const logout = useCallback(async () => {
@@ -43,9 +52,12 @@ export function useAuth() {
     loading: meQuery.isLoading || logoutMutation.isPending,
     error: (meQuery.error ?? logoutMutation.error ?? loginMutation.error ?? null) as unknown as Error | null,
     loginError: loginMutation.error ?? null,
+    registerError: registerMutation.error ?? null,
     loggingIn: loginMutation.isPending,
+    registering: registerMutation.isPending,
     isAuthenticated: Boolean(meQuery.data),
     login,
+    register,
     logout,
     refresh: () => meQuery.refetch(),
   };

@@ -50,6 +50,15 @@ pnpm dev               # http://localhost:3000
 
 Tapşırıq yaradarkən icazəli fayl tipleri ve təyinli tələbələr aramalı siyahıdan seçilir (boş = hamıya); `.exe` türevleri her durumda yasaktır. Son tarix keçmişdə ola bilməz; dərsdə bitiş başlanğıcdan sonra olmalıdır. Son tarix keçən task'a təhvil bağlanır. Siyahılar 200 kayıtla sınırlıdır. Qiymət verilən təhvilin dosya içeriği DB'den otomatik silinir (yer açılır). Dashboard sayaçları role göredir (tələbə öz kapsamını görür). `/robots.txt` arama motorlarına kapalıdır. İdarəetmə cədvəlində tələbə ad-soyadı görünür; Hamısı/Gözləyən/Baxılan filtri ve axtarış vardır. Qiymətləndirilməmiş təhvili olan tapşırıq silinemez (əvvəlcə hamısını qiymətləndir — qiymət 0-10 məcburidir, qiymətsiz `Qəbul` yoxdur); hamısı qiymətləndirilibsə silinəndə təhvillər də silinir. İstifadəçi silinəndə task/təhvil/dərsləri ilə birlikdə silinir (öz hesabı bloklanır). Arxivlənən taskın qiymət+rəyi tələbədə `Arxiv və bitmiş qiymətlərim` yerində qalır. Deadline keçmiş təhvilsiz task tələbədən gizlənir (staff görməyə davam edir).
 
+## Öz-hesab açma (self-registration)
+
+- Tələbələr giriş ekranından **Kayıt ol** ilə Ad Soyad + İstifadəçi adı + Şifrə (+ opsiyonel email) göndərir; hesab `pending` olur və session açılmaz.
+- İstifadəçi adı 3–30 simvol, `a-z0-9_.'-` qəbul edir, kiçik hərfə normalize edilir və unikaldır. Email verilərsə o da unikal olmalıdır.
+- Giriş **email və ya istifadəçi adı** ilə yapılır. Onaylanmamış (`pending`) və reddedilmiş (`rejected`) hesaplar girişte ilgili mesajla bloklanır; şifre yanlışsa genel hata mesajı korunur.
+- Admin "İstifadəçilər" sekmesindeki **Onay bekleyen hesablar** listesinden **Onayla / Reddet** yapar. Onaylanan hesap sistemə daxil ola bilər.
+- Admin tərəfindən yaradılan kullanıcılar doğrudan `approved` olur; mentor/admin rolleri yalnız admin tərəfindən atanır (self-registration həmişə `student`).
+- Kayıt için ayrı rate-limit: IP + istifadəçi adı bazında 10 dəqiqədə 5 deneme.
+
 ## Güvenlik
 
 - Parola politikası: min 10 karakter + küçük/büyük harf + rakam + özel karakter (`@#$%&`).

@@ -19,6 +19,9 @@ import {
   getSubmissionById,
   getTaskById,
   getUserByEmail,
+  getUserByIdentifier,
+  getUserByUsername,
+  listPendingUsers,
   listLessons,
   listSubmissions,
   listTasks,
@@ -26,6 +29,7 @@ import {
   listUsers,
   setLessonStatus,
   setUserRole,
+  setUserStatus,
   setTaskStatus,
   touchLastSignIn,
   updateSubmission,
@@ -35,6 +39,7 @@ import {
 const MAX_FILE_BYTES = 100_000_000;
 const DEFAULT_ALLOWED_TYPES = ["pdf", "docx", "zip", "txt", "md", "png", "jpg"];
 const FORBIDDEN_EXTENSIONS = ["exe", "msi", "bat", "cmd", "sh", "com", "scr", "ps1", "vbs", "reg", "dll", "sys"];
+const USERNAME_RE = /^[a-z0-9_.'-]{3,30}$/;
 
 function fileExtension(name: string): string {
   const i = name.lastIndexOf(".");
@@ -53,13 +58,48 @@ export const appRouter = router({
       const { passwordHash: _omit, ...safe } = o.ctx.user as Record<string, unknown>;
       return safe;
     }),
+    register: publicProcedure
+      .input(z.object({
+        name: z.string().min(2),
+        username: z.string().min(3).max(30),
+        password: z.string().min(10),
+        email: z.string().email().optional(),
+      }))
+      .mutation(async ({ input }) => {
+        assertPassword(input.password);
+        const username = input.username.trim().toLowerCase();
+        if (!USERNAME_RE.test(username)) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "İstifadəçi adı 3-30 simvol olmalıdır (a-z, 0-9, _ . ' -)" });
+        }
+        if (await getUserByUsername(username)) {
+          throw new TRPCError({ code: "CONFLICT", message: "Bu istifadəçi adı artıq mövcuddur" });
+        }
+        const email = input.email?.toLowerCase().trim() || null;
+        if (email && (await getUserByEmail(email))) {
+          throw new TRPCError({ code: "CONFLICT", message: "Bu email artıq mövcuddur" });
+        }
+        await createUser({
+          name: input.name.trim(),
+          username,
+          email,
+          passwordHash: await hashPassword(input.password),
+          role: "student",
+          status: "pending",
+          loginMethod: "password",
+        });
+        return { success: true } as const;
+      }),
     login: publicProcedure
-      .input(z.object({ email: z.string().email(), password: z.string().min(1) }))
+      .input(z.object({ identifier: z.string().min(1).optional(), email: z.string().email().optional(), password: z.string().min(1) }))
       .mutation(async ({ ctx, input }) => {
-        const user = await getUserByEmail(input.email);
-        if (!user?.passwordHash) throw new TRPCError({ code: "UNAUTHORIZED", message: "Email və ya şifrə yanlışdır" });
+        const identifier = input.identifier ?? input.email;
+        if (!identifier) throw new TRPCError({ code: "BAD_REQUEST", message: "Email və ya istifadəçi adı daxil edin" });
+        const user = await getUserByIdentifier(identifier);
+        if (!user?.passwordHash) throw new TRPCError({ code: "UNAUTHORIZED", message: "Email, istifadəçi adı və ya şifrə yanlışdır" });
         const ok = await verifyPassword(input.password, user.passwordHash);
-        if (!ok) throw new TRPCError({ code: "UNAUTHORIZED", message: "Email və ya şifrə yanlışdır" });
+        if (!ok) throw new TRPCError({ code: "UNAUTHORIZED", message: "Email, istifadəçi adı və ya şifrə yanlışdır" });
+        if (user.status === "pending") throw new TRPCError({ code: "FORBIDDEN", message: "Hesabınız admin onayını bekliyor" });
+        if (user.status === "rejected") throw new TRPCError({ code: "FORBIDDEN", message: "Hesabınız reddedildi" });
         const token = await signSession(user.id, user.sessionVersion ?? 0);
         ctx.res.cookie(COOKIE_NAME, token, { ...getSessionCookieOptions(ctx.req), maxAge: SESSION_MS });
         await touchLastSignIn(user.id);
@@ -90,18 +130,42 @@ export const appRouter = router({
         return safe;
       });
     }),
+    pending: adminProcedure.query(async () => {
+      const rows = await listPendingUsers();
+      return rows.map((u) => {
+        const { passwordHash: _omit, ...safe } = u as Record<string, unknown>;
+        return safe;
+      });
+    }),
+    approve: adminProcedure.input(z.object({ id: z.number() })).mutation(async ({ input }) => {
+      await setUserStatus(input.id, "approved");
+      return { success: true } as const;
+    }),
+    reject: adminProcedure.input(z.object({ id: z.number() })).mutation(async ({ input }) => {
+      await setUserStatus(input.id, "rejected");
+      return { success: true } as const;
+    }),
     createUser: adminProcedure
-      .input(z.object({ email: z.string().email(), name: z.string().min(1), password: z.string().min(10), role: z.enum(["admin", "mentor", "student"]).default("student") }))
+      .input(z.object({ email: z.string().email(), name: z.string().min(1), password: z.string().min(10), username: z.string().min(3).max(30).optional(), role: z.enum(["admin", "mentor", "student"]).default("student") }))
       .mutation(async ({ input }) => {
         assertPassword(input.password);
-        const exists = await getUserByEmail(input.email);
+        const email = input.email.toLowerCase().trim();
+        const exists = await getUserByEmail(email);
         if (exists) throw new TRPCError({ code: "CONFLICT", message: "Bu email artıq mövcuddur" });
+        let username: string | null = null;
+        if (input.username) {
+          username = input.username.trim().toLowerCase();
+          if (!USERNAME_RE.test(username)) throw new TRPCError({ code: "BAD_REQUEST", message: "İstifadəçi adı 3-30 simvol olmalıdır (a-z, 0-9, _ . ' -)" });
+          if (await getUserByUsername(username)) throw new TRPCError({ code: "CONFLICT", message: "Bu istifadəçi adı artıq mövcuddur" });
+        }
         const row = await createUser({
-          email: input.email.toLowerCase().trim(),
+          email,
+          username,
           name: input.name,
           passwordHash: await hashPassword(input.password),
           role: input.role,
-          loginMethod: "email",
+          status: "approved",
+          loginMethod: "password",
         });
         const { passwordHash: _omit, ...safe } = row as Record<string, unknown>;
         return safe;

@@ -2,6 +2,8 @@ import { and, desc, eq, ne, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { InsertLesson, InsertSubmission, InsertTask, InsertUser, lessons, submissions, tasks, users } from "../drizzle/schema";
 
+export type AccountStatus = "pending" | "approved" | "rejected";
+
 const DEFAULT_LIST_LIMIT = 200;
 
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -30,6 +32,29 @@ export async function getUserByEmail(email: string) {
   return r[0];
 }
 
+export async function getUserByUsername(username: string) {
+  const db = await getDb();
+  if (!db) return undefined;
+  const r = await db.select().from(users).where(eq(users.username, username.toLowerCase().trim())).limit(1);
+  return r[0];
+}
+
+export async function getUserByIdentifier(identifier: string) {
+  const value = identifier.trim();
+  return value.includes("@") ? getUserByEmail(value) : getUserByUsername(value);
+}
+
+export async function listPendingUsers(limit = DEFAULT_LIST_LIMIT) {
+  const db = await getDb();
+  if (!db) return [];
+  return db
+    .select()
+    .from(users)
+    .where(eq(users.status, "pending"))
+    .orderBy(users.createdAt)
+    .limit(limit);
+}
+
 export async function listUsers(limit = DEFAULT_LIST_LIMIT) {
   const db = await getDb();
   if (!db) return [];
@@ -41,6 +66,12 @@ export async function createUser(v: InsertUser) {
   if (!db) throw new Error("Database unavailable");
   const rows = await db.insert(users).values(v).returning();
   return rows[0];
+}
+
+export async function setUserStatus(id: number, status: AccountStatus) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  return db.update(users).set({ status, updatedAt: new Date() }).where(eq(users.id, id));
 }
 
 export async function setUserRole(id: number, role: "admin" | "mentor" | "student") {

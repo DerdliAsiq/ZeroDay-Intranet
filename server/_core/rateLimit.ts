@@ -1,26 +1,38 @@
 import { rateLimit } from "express-rate-limit";
 
-function loginEmail(body: unknown): string {
+function requestIdentifier(body: unknown): string {
   if (!body || typeof body !== "object") return "";
   const b = body as Record<string, unknown>;
   const first = b["0"];
   if (first && typeof first === "object") {
     const json = (first as Record<string, unknown>).json;
     if (json && typeof json === "object") {
-      const email = (json as Record<string, unknown>).email;
-      if (typeof email === "string") return email.toLowerCase().trim();
+      const value = (json as Record<string, unknown>).identifier ?? (json as Record<string, unknown>).email;
+      if (typeof value === "string") return value.toLowerCase().trim();
     }
   }
-  if (typeof b.email === "string") return b.email.toLowerCase().trim();
-  return "";
+  const value = b.identifier ?? b.email;
+  return typeof value === "string" ? value.toLowerCase().trim() : "";
 }
+
+const message = { error: "Çox sayda cəhd. 10 dəqiqə sonra yenidən cəhd edin." };
 
 export const loginLimiter = rateLimit({
   windowMs: 10 * 60 * 1000,
   limit: 10,
   standardHeaders: "draft-8",
   legacyHeaders: false,
-  keyGenerator: (req) => `${req.ip ?? "unknown"}|${loginEmail(req.body)}`,
+  keyGenerator: (req) => `${req.ip ?? "unknown"}|${requestIdentifier(req.body)}`,
   skip: (req) => !req.path.includes("login"),
-  message: { error: "Çox sayda cəhd. 10 dəqiqə sonra yenidən cəhd edin." },
+  message,
+});
+
+export const registrationLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  limit: 5,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  keyGenerator: (req) => `${req.ip ?? "unknown"}|${requestIdentifier(req.body)}`,
+  skip: (req) => !req.path.includes("register"),
+  message,
 });

@@ -36,6 +36,13 @@
       "when": 1788950990425,
       "tag": "0004_fresh_dragon_man",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795989755884,
+      "tag": "0005_friendly_stephen_strange",
+      "breakpoints": true
     }
   ]
 }

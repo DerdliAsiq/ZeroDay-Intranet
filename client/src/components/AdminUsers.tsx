@@ -32,17 +32,26 @@ function PasswordField({ value, onChange, placeholder }: { value: string; onChan
 
 export default function AdminUsers() {
   const users = trpc.admin.users.useQuery();
+  const pending = trpc.admin.pending.useQuery();
   const utils = trpc.useUtils();
-  const [form, setForm] = useState({ email: "", name: "", password: "", role: "student" as "admin" | "mentor" | "student" });
+  const [form, setForm] = useState({ email: "", name: "", username: "", password: "", role: "student" as "admin" | "mentor" | "student" });
   const [resetId, setResetId] = useState<number | null>(null);
   const [resetPw, setResetPw] = useState("");
 
   const create = trpc.admin.createUser.useMutation({
     onSuccess: () => {
       toast.success("İstifadəçi yaradıldı");
-      setForm({ email: "", name: "", password: "", role: "student" });
+      setForm({ email: "", name: "", username: "", password: "", role: "student" });
       users.refetch();
     },
+    onError: (e) => toast.error(e.message),
+  });
+  const approve = trpc.admin.approve.useMutation({
+    onSuccess: () => { toast.success("Hesab onaylandı"); pending.refetch(); users.refetch(); },
+    onError: (e) => toast.error(e.message),
+  });
+  const reject = trpc.admin.reject.useMutation({
+    onSuccess: () => { toast.success("Hesab reddedildi"); pending.refetch(); users.refetch(); },
     onError: (e) => toast.error(e.message),
   });
   const reset = trpc.admin.resetPassword.useMutation({
@@ -72,9 +81,50 @@ export default function AdminUsers() {
   return (
     <div className="grid gap-6">
       <div className="rounded-2xl border border-slate-200 bg-white p-6">
+        <h3 className="font-bold">Onay bekleyen hesablar ({pending.data?.length ?? 0})</h3>
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="border-b border-slate-100 text-xs text-slate-400">
+              <tr><th className="pb-3">Ad Soyad</th><th className="pb-3">İstifadəçi adı</th><th className="pb-3">Email</th><th className="pb-3">Əməl</th></tr>
+            </thead>
+            <tbody>
+              {((pending.data ?? []) as { id: number; name: string | null; username: string | null; email: string | null }[]).map((u) => (
+                <tr key={u.id} className="border-b border-slate-50">
+                  <td className="py-3 font-semibold">{u.name}</td>
+                  <td className="py-3 text-slate-500">{u.username || "—"}</td>
+                  <td className="py-3 text-slate-500">{u.email || "—"}</td>
+                  <td className="py-3">
+                    <div className="flex gap-2">
+                      <button
+                        className="rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-40"
+                        disabled={approve.isPending}
+                        onClick={() => approve.mutate({ id: u.id })}
+                      >
+                        Onayla
+                      </button>
+                      <button
+                        className="rounded-lg bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-100 disabled:opacity-40"
+                        disabled={reject.isPending}
+                        onClick={() => reject.mutate({ id: u.id })}
+                      >
+                        Reddet
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {pending.isPending && <p className="py-8 text-center text-sm text-slate-400">Yüklənir...</p>}
+          {pending.isSuccess && !pending.data?.length && <p className="py-8 text-center text-sm text-slate-400">Onay bekleyen hesab yoxdur.</p>}
+        </div>
+      </div>
+
+      <div className="rounded-2xl border border-slate-200 bg-white p-6">
         <h3 className="font-bold">Yeni istifadəçi</h3>
         <div className="mt-4 grid gap-3 md:grid-cols-2">
-          <input className="field" placeholder="Ad" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          <input className="field" placeholder="Ad Soyad" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          <input className="field" placeholder="İstifadəçi adı (opsiyonel)" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} />
           <input className="field" placeholder="Email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
           <PasswordField placeholder="Şifrə (min 10: Aa1@...)" value={form.password} onChange={(v) => setForm({ ...form, password: v })} />
           <select className="field" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as "admin" | "mentor" | "student" })}>
@@ -99,15 +149,17 @@ export default function AdminUsers() {
             <thead className="border-b border-slate-100 text-xs text-slate-400">
               <tr>
                 <th className="pb-3">Ad</th>
+                <th className="pb-3">İstifadəçi adı</th>
                 <th className="pb-3">Email</th>
                 <th className="pb-3">Rol</th>
                 <th className="pb-3">Əməl</th>
               </tr>
             </thead>
             <tbody>
-              {((users.data ?? []) as { id: number; name: string | null; email: string | null; role: string }[]).map((u) => (
+              {((users.data ?? []) as { id: number; name: string | null; username: string | null; email: string | null; role: string; status: string }[]).map((u) => (
                 <tr key={u.id} className="border-b border-slate-50">
                   <td className="py-3 font-semibold">{u.name}</td>
+                  <td className="py-3 text-slate-500">{u.username || "—"}</td>
                   <td className="py-3 text-slate-500">{u.email}</td>
                   <td className="py-3">
                     <select

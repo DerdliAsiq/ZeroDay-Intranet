@@ -1,6 +1,7 @@
 import { integer, pgEnum, pgTable, serial, text, timestamp, varchar } from "drizzle-orm/pg-core";
 
 export const roleEnum = pgEnum("role", ["admin", "mentor", "student"]);
+export const accountStatusEnum = pgEnum("account_status", ["pending", "approved", "rejected"]);
 export const taskStatusEnum = pgEnum("task_status", ["active", "archived"]);
 export const lessonStatusEnum = pgEnum("lesson_status", ["active", "archived"]);
 export const submissionStatusEnum = pgEnum("submission_status", ["submitted", "reviewed", "returned"]);
@@ -10,8 +11,10 @@ export const users = pgTable("users", {
   openId: varchar("openId", { length: 64 }).unique(),
   name: text("name"),
   email: varchar("email", { length: 320 }).unique(),
+  username: varchar("username", { length: 64 }).unique(),
   passwordHash: text("passwordHash"),
   sessionVersion: integer("sessionVersion").default(0).notNull(),
+  status: accountStatusEnum("status").default("approved").notNull(),
   loginMethod: varchar("loginMethod", { length: 64 }),
   role: roleEnum("role").default("student").notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),

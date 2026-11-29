@@ -109,7 +109,7 @@ export const appRouter = router({
         name: z.string().min(2),
         username: z.string().min(3).max(30),
         password: z.string().min(10),
-        email: z.string().email().optional(),
+        email: z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? undefined : v), z.string().trim().email().optional()),
       }))
       .mutation(async ({ input }) => {
         assertPassword(input.password);
@@ -202,12 +202,17 @@ export const appRouter = router({
       return { success: true } as const;
     }),
     createUser: adminProcedure
-      .input(z.object({ email: z.string().email(), name: z.string().min(1), password: z.string().min(10), username: z.string().min(3).max(30).optional(), role: z.enum(["admin", "mentor", "student"]).default("student") }))
+      .input(z.object({
+        email: z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? undefined : v), z.string().trim().email().nullable().optional()),
+        name: z.string().min(1),
+        password: z.string().min(10),
+        username: z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? undefined : v), z.string().trim().min(3).max(30).optional()),
+        role: z.enum(["admin", "mentor", "student"]).default("student"),
+      }))
       .mutation(async ({ input }) => {
         assertPassword(input.password);
-        const email = input.email.toLowerCase().trim();
-        const exists = await getUserByEmail(email);
-        if (exists) throw new TRPCError({ code: "CONFLICT", message: "Bu email artıq mövcuddur" });
+        const email = input.email?.toLowerCase().trim() || null;
+        if (email && (await getUserByEmail(email))) throw new TRPCError({ code: "CONFLICT", message: "Bu email artıq mövcuddur" });
         let username: string | null = null;
         if (input.username) {
           username = input.username.trim().toLowerCase();

@@ -66,6 +66,7 @@ Tapşırıq yaradarkən icazəli fayl tipleri ve təyinli tələbələr aramalı
 - Giriş **email və ya istifadəçi adı** ilə yapılır. Onaylanmamış (`pending`) və reddedilmiş (`rejected`) hesaplar girişte ilgili mesajla bloklanır; şifre yanlışsa genel hata mesajı korunur.
 - Admin "İstifadəçilər" sekmesindeki **Onay bekleyen hesablar** listesinden **Onayla / Reddet** yapar. Onaylanan hesap sistemə daxil ola bilər.
 - Admin tərəfindən yaradılan kullanıcılar doğrudan `approved` olur; mentor/admin rolleri yalnız admin tərəfindən atanır (self-registration həmişə `student`).
+- Email həm self-registration, həm də admin elle yaratma akışında **opsiyoneldir**; boş email/istifadəçi adı `null` olur, giriş istifadəçi adı ilə yapılır. Girdi doğrulama hataları anlaşılır mesajla gösterilir.
 - Kayıt için ayrı rate-limit: IP + istifadəçi adı bazında 10 dəqiqədə 5 deneme.
 
 ## Güvenlik

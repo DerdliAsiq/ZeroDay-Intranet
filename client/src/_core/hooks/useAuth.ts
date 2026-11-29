@@ -33,7 +33,7 @@ export function useAuth() {
 
   const register = useCallback(
     async (input: { name: string; username: string; password: string; email?: string }) => {
-      return registerMutation.mutateAsync(input);
+      return registerMutation.mutateAsync(input as never);
     },
     [registerMutation]
   );

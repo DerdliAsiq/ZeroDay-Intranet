@@ -226,7 +226,7 @@ export default function AdminUsers() {
         <div className="mt-4 grid gap-3 md:grid-cols-2">
           <input className="field" placeholder="Ad Soyad" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           <input className="field" placeholder="İstifadəçi adı (opsiyonel)" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} />
-          <input className="field" placeholder="Email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+          <input className="field" placeholder="Email (opsiyonel)" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
           <PasswordField placeholder="Şifrə (min 10: Aa1@...)" value={form.password} onChange={(v) => setForm({ ...form, password: v })} />
           <select className="field" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as "admin" | "mentor" | "student" })}>
             <option value="student">Tələbə</option>
@@ -235,7 +235,7 @@ export default function AdminUsers() {
           </select>
           <button
             className="primary md:col-span-2"
-            onClick={() => create.mutate(form)}
+            onClick={() => create.mutate({ ...form, email: form.email.trim() || undefined, username: form.username.trim() || undefined })}
             disabled={create.isPending}
           >
             {create.isPending ? "Yaradılır..." : "İstifadəçi yarat"}

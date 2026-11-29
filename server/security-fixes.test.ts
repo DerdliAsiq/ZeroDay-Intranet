@@ -77,6 +77,34 @@ describe("güvenlik düzeltmeleri", () => {
     ).rejects.toMatchObject({ code: "CONFLICT" });
   });
 
+  it("email ve username boş gönderilse de kullanıcı oluşturulur", async () => {
+    vi.mocked(createUser).mockResolvedValue(baseUser as never);
+    await expect(
+      appRouter.createCaller(context("admin")).admin.createUser({
+        email: "   ", username: "", name: "Yeni Mentor", password: "Sifre123@@", role: "mentor",
+      })
+    ).resolves.toMatchObject({ id: 2 });
+    expect(createUser).toHaveBeenCalledWith(expect.objectContaining({ email: null, username: null }));
+  });
+
+  it("boş email ile self-registration çalışır", async () => {
+    vi.mocked(createUser).mockResolvedValue(baseUser as never);
+    await expect(
+      appRouter.createCaller(context()).auth.register({ name: "Test", username: "ogrenci2", password: "Sifre123@@", email: "" })
+    ).resolves.toEqual({ success: true });
+    expect(createUser).toHaveBeenCalledWith(expect.objectContaining({ email: null }));
+  });
+
+  it("Zod doğrulama hataları anlaşılır mesaja çevrilir", async () => {
+    const { z } = await import("zod");
+    const { friendlyInputMessage } = await import("./_core/trpc");
+    const parsed = z.object({ email: z.string().email() }).safeParse({ email: "gecersiz-email" });
+    expect(parsed.success).toBe(false);
+    if (!parsed.success) {
+      expect(friendlyInputMessage(parsed.error)).toBe("Geçerli bir email adresi girin");
+    }
+  });
+
   it("reddedilen kullanıcının geçerli JWT'si artık doğrulanmaz", async () => {
     const token = await signSession(2, 0);
     const req = { headers: { cookie: `${COOKIE_NAME}=${token}` } } as never;

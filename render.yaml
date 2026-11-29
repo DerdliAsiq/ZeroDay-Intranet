@@ -16,7 +16,8 @@ services:
         sync: false
       - key: ADMIN_PASSWORD
         sync: false
-      # Supabase Project Settings -> Database -> Connection string -> Direct connection (port 5432).
+      # Supabase Project Settings -> Database -> Connection string -> Session pooler (port 5432).
+      # Direct connection (db.<ref>.supabase.co) sadece IPv6 oldugu icin Render'dan erisilemez.
       # Blueprint deploy sırasında bu değeri Render dashboard'unda girin.
       - key: DATABASE_URL
         sync: false

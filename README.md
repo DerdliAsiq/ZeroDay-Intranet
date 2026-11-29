@@ -35,7 +35,7 @@ pnpm dev               # http://localhost:3000
 
 | Değişken         | Açıklama                                        |
 | ---------------- | ----------------------------------------------- |
-| `DATABASE_URL`   | Supabase Postgres connection string (Direct connection, port 5432) |
+| `DATABASE_URL`   | Supabase Postgres connection string (Session pooler, port 5432) |
 | `JWT_SECRET`     | Session imzalama anahtarı (uzun, rastgele)      |
 | `ADMIN_EMAIL`    | İlk admin hesabı (boot'ta seed'lenir)           |
 | `ADMIN_PASSWORD` | İlk admin şifresi                               |
@@ -61,7 +61,9 @@ Tapşırıq yaradarkən icazəli fayl tipleri ve təyinli tələbələr aramalı
 ## Render deploy
 
 1. Dashboard → New → Blueprint → bu repo (`render.yaml` web servisini kurar).
-2. `ADMIN_EMAIL`, `ADMIN_PASSWORD` ve `DATABASE_URL` gir. `DATABASE_URL` için Supabase → Project Settings → Database → Connection string → **Direct connection (port 5432)** adresini kullan; `JWT_SECRET` Render tarafından otomatik üretilir. (Dilersen Session pooler da kullanılabilir: `postgres.[project-ref]@aws-0-[region].pooler.supabase.com:5432`.)
+2. `ADMIN_EMAIL`, `ADMIN_PASSWORD` ve `DATABASE_URL` gir. `DATABASE_URL` için Supabase → Project Settings → Database → Connection string → **Session pooler (port 5432)** adresini kullan; `JWT_SECRET` Render tarafından otomatik üretilir.
+
+> Not: `Direct connection` (`db.[project-ref].supabase.co`) host'u yalnızca IPv6 kaydına sahiptir; Render'ın IPv6 çıkışı olmadığı için bu host `ENETUNREACH` verir. Direct kullanmak için Supabase'de IPv4 add-on gerekir.
 3. Start komutu migration'ı otomatik çalıştırır (`pnpm db:migrate && node dist/index.js`). Şema Supabase'de hazır olduğu için Drizzle zaten uygulanmış migration'ları atlar.
 4. `/api/health` → `{"ok":true}` ile doğrula, log'da `[Seed] admin ready` satırını gör.
 

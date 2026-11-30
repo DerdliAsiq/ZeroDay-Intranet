@@ -1,8 +1,8 @@
 import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import {
-  InsertLesson, InsertSubmission, InsertTask, InsertUser,
-  lessons, specialties, submissions, tasks, userSpecialties, users,
+  ExamAnswerValue, InsertExam, InsertExamQuestion, InsertLesson, InsertSubmission, InsertTask, InsertUser,
+  examAnswers, examAttempts, examQuestions, exams, lessons, specialties, submissions, tasks, userSpecialties, users,
 } from "../drizzle/schema";
 
 export type AccountStatus = "pending" | "approved" | "rejected";
@@ -43,12 +43,13 @@ export async function renameSpecialty(id: number, name: string) {
 export async function countSpecialtyUsage(id: number) {
   const db = await getDb();
   if (!db) return 0;
-  const [t, l, u] = await Promise.all([
+  const [t, l, u, e] = await Promise.all([
     db.select({ n: sql<number>`count(*)` }).from(tasks).where(eq(tasks.specialtyId, id)),
     db.select({ n: sql<number>`count(*)` }).from(lessons).where(eq(lessons.specialtyId, id)),
     db.select({ n: sql<number>`count(*)` }).from(userSpecialties).where(eq(userSpecialties.specialtyId, id)),
+    db.select({ n: sql<number>`count(*)` }).from(exams).where(eq(exams.specialtyId, id)),
   ]);
-  return Number(t[0]?.n ?? 0) + Number(l[0]?.n ?? 0) + Number(u[0]?.n ?? 0);
+  return Number(t[0]?.n ?? 0) + Number(l[0]?.n ?? 0) + Number(u[0]?.n ?? 0) + Number(e[0]?.n ?? 0);
 }
 
 export async function deleteSpecialty(id: number) {
@@ -435,4 +436,182 @@ export async function ensureAdmin(email: string, passwordHash: string, name = "A
   const existing = await getUserByEmail(email);
   if (existing) return;
   await db.insert(users).values({ email: email.toLowerCase().trim(), passwordHash, name, role: "admin", loginMethod: "email" });
+}
+
+// ---------- İmtahanlar ----------
+
+export async function listExams(opts: { specialtyIds?: number[]; onlyActive?: boolean; limit?: number; offset?: number } = {}) {
+  const db = await getDb();
+  if (!db) return [];
+  const conds = [];
+  if (opts.specialtyIds !== undefined) {
+    conds.push(
+      opts.specialtyIds.length
+        ? sql`("exams"."specialtyId" IS NULL OR "exams"."specialtyId" = ANY(${opts.specialtyIds}))`
+        : sql`1 = 0`
+    );
+  }
+  if (opts.onlyActive) conds.push(eq(exams.status, "active"));
+  const q = db
+    .select({
+      id: exams.id, title: exams.title, description: exams.description, specialtyId: exams.specialtyId,
+      durationMin: exams.durationMin, opensAt: exams.opensAt, closesAt: exams.closesAt, status: exams.status,
+      passPercent: exams.passPercent, resultsMode: exams.resultsMode,
+      resultsVisible: exams.resultsVisible, shuffle: exams.shuffle, allowedIps: exams.allowedIps,
+      createdBy: exams.createdBy, createdAt: exams.createdAt,
+      hasAccessCode: sql<boolean>`"exams"."accessCodeHash" IS NOT NULL`,
+      questionCount: sql<number>`(SELECT count(*)::int FROM "exam_questions" q WHERE q."examId" = "exams"."id")`,
+      maxScore: sql<number>`(SELECT coalesce(sum(q."points"), 0)::int FROM "exam_questions" q WHERE q."examId" = "exams"."id")`,
+      attemptCount: sql<number>`(SELECT count(*)::int FROM "exam_attempts" a WHERE a."examId" = "exams"."id")`,
+    })
+    .from(exams);
+  const filtered = conds.length === 0 ? q : q.where(conds.length === 1 ? conds[0] : and(...conds));
+  return filtered.orderBy(desc(exams.createdAt)).limit(opts.limit ?? DEFAULT_LIST_LIMIT).offset(opts.offset ?? 0);
+}
+
+export async function getExamById(id: number) {
+  const db = await getDb();
+  if (!db) return undefined;
+  const r = await db.select().from(exams).where(eq(exams.id, id)).limit(1);
+  return r[0];
+}
+
+export async function createExam(v: InsertExam) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  const rows = await db.insert(exams).values(v).returning();
+  return rows[0];
+}
+
+export async function updateExam(id: number, patch: Partial<InsertExam>) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  return db.update(exams).set(patch).where(eq(exams.id, id));
+}
+
+export async function deleteExam(id: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  return db.delete(exams).where(eq(exams.id, id));
+}
+
+export async function listExamQuestions(examId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(examQuestions).where(eq(examQuestions.examId, examId)).orderBy(examQuestions.position);
+}
+
+export async function replaceExamQuestions(examId: number, questions: Omit<InsertExamQuestion, "examId" | "position">[]) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  return db.transaction(async (tx) => {
+    await tx.delete(examQuestions).where(eq(examQuestions.examId, examId));
+    if (questions.length) {
+      await tx.insert(examQuestions).values(questions.map((q, i) => ({ ...q, examId, position: i + 1 })));
+    }
+  });
+}
+
+export async function countExamAttempts(examId: number, status?: "in_progress" | "finished") {
+  const db = await getDb();
+  if (!db) return 0;
+  const cond = status ? and(eq(examAttempts.examId, examId), eq(examAttempts.status, status)) : eq(examAttempts.examId, examId);
+  const r = await db.select({ n: sql<number>`count(*)` }).from(examAttempts).where(cond);
+  return Number(r[0]?.n ?? 0);
+}
+
+export async function getAttempt(examId: number, studentId: number) {
+  const db = await getDb();
+  if (!db) return undefined;
+  const r = await db.select().from(examAttempts)
+    .where(and(eq(examAttempts.examId, examId), eq(examAttempts.studentId, studentId))).limit(1);
+  return r[0];
+}
+
+export async function createAttempt(v: {
+  examId: number; studentId: number; deadlineAt: Date; questionOrder: number[]; optionOrder: Record<string, number[]>; ip: string | null;
+}) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  const rows = await db.insert(examAttempts).values(v).returning();
+  return rows[0];
+}
+
+export async function listStudentAttempts(studentId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(examAttempts).where(eq(examAttempts.studentId, studentId));
+}
+
+export async function listAttemptAnswers(attemptId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(examAnswers).where(eq(examAnswers.attemptId, attemptId));
+}
+
+export async function upsertExamAnswer(attemptId: number, questionId: number, answer: ExamAnswerValue) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  return db.insert(examAnswers)
+    .values({ attemptId, questionId, answer })
+    .onConflictDoUpdate({
+      target: [examAnswers.attemptId, examAnswers.questionId],
+      set: { answer, updatedAt: new Date() },
+    });
+}
+
+// Cavabları qiymətləndirib cəhdi bağlayır. Yalnız hələ "in_progress" olan cəhd bağlanır
+// (eyni anda iki təhvil sorğusu gəlsə ikincisi heç nə etmir).
+export async function finalizeAttempt(
+  attemptId: number,
+  result: { score: number; graded: { questionId: number; isCorrect: boolean; points: number }[] },
+) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  return db.transaction(async (tx) => {
+    const updated = await tx.update(examAttempts)
+      .set({ status: "finished", score: result.score, submittedAt: new Date() })
+      .where(and(eq(examAttempts.id, attemptId), eq(examAttempts.status, "in_progress")))
+      .returning({ id: examAttempts.id });
+    if (!updated.length) return false;
+    for (const g of result.graded) {
+      await tx.insert(examAnswers)
+        .values({ attemptId, questionId: g.questionId, answer: { choices: [] }, isCorrect: g.isCorrect, points: g.points })
+        .onConflictDoUpdate({
+          target: [examAnswers.attemptId, examAnswers.questionId],
+          set: { isCorrect: g.isCorrect, points: g.points },
+        });
+    }
+    return true;
+  });
+}
+
+export async function listExamAttempts(examId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db
+    .select({
+      id: examAttempts.id, examId: examAttempts.examId, studentId: examAttempts.studentId,
+      startedAt: examAttempts.startedAt, deadlineAt: examAttempts.deadlineAt, submittedAt: examAttempts.submittedAt,
+      score: examAttempts.score, status: examAttempts.status, ip: examAttempts.ip,
+      questionOrder: examAttempts.questionOrder, optionOrder: examAttempts.optionOrder,
+      studentName: users.name, studentUsername: users.username,
+    })
+    .from(examAttempts)
+    .leftJoin(users, eq(examAttempts.studentId, users.id))
+    .where(eq(examAttempts.examId, examId))
+    .orderBy(users.name);
+}
+
+export async function listExamAnswers(examId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db
+    .select({
+      id: examAnswers.id, attemptId: examAnswers.attemptId, questionId: examAnswers.questionId,
+      answer: examAnswers.answer, isCorrect: examAnswers.isCorrect, points: examAnswers.points,
+    })
+    .from(examAnswers)
+    .innerJoin(examAttempts, eq(examAnswers.attemptId, examAttempts.id))
+    .where(eq(examAttempts.examId, examId));
 }

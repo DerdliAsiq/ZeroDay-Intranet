@@ -6,6 +6,8 @@ import { assertPassword } from "./_core/password";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { adminProcedure, mentorProcedure, protectedProcedure, publicProcedure, router } from "./_core/trpc";
+import { examRouter } from "./examRouter";
+import { assertTaskScope, isStaff, scopeFor } from "./scope";
 import {
   countPendingSubmissionsByTask,
   countSpecialtyUsage,
@@ -67,10 +69,6 @@ function hasForbiddenExtension(name: string): boolean {
     .some((part) => FORBIDDEN_EXTENSIONS.includes(part.toLowerCase()));
 }
 
-function isStaff(role: string) {
-  return role === "admin" || role === "mentor";
-}
-
 async function requireUser(id: number) {
   const user = await getUserById(id);
   if (!user) throw new TRPCError({ code: "NOT_FOUND", message: "İstifadəçi tapılmadı" });
@@ -80,20 +78,6 @@ async function requireUser(id: number) {
 function isUniqueViolation(e: unknown): boolean {
   const err = e as { code?: string; cause?: { code?: string } } | null;
   return err?.code === "23505" || err?.cause?.code === "23505";
-}
-
-// undefined = admin (bütün ixtisaslar), [] = ixtisas atanmamış (heçbir şey).
-async function scopeFor(user: { id: number; role: string }): Promise<number[] | undefined> {
-  if (user.role === "admin") return undefined;
-  return getUserSpecialtyIds(user.id);
-}
-
-async function assertTaskScope(user: { id: number; role: string }, taskSpecialtyId: number | null) {
-  if (user.role === "admin") return;
-  const ids = await getUserSpecialtyIds(user.id);
-  if (ids.length === 0 || (taskSpecialtyId !== null && !ids.includes(taskSpecialtyId))) {
-    throw new TRPCError({ code: "FORBIDDEN", message: "Bu tapşırıq sizin ixtisasınıza aid deyil" });
-  }
 }
 
 export const appRouter = router({
@@ -149,8 +133,8 @@ export const appRouter = router({
         if (!user?.passwordHash) throw new TRPCError({ code: "UNAUTHORIZED", message: "Email, istifadəçi adı və ya şifrə yanlışdır" });
         const ok = await verifyPassword(input.password, user.passwordHash);
         if (!ok) throw new TRPCError({ code: "UNAUTHORIZED", message: "Email, istifadəçi adı və ya şifrə yanlışdır" });
-        if (user.status === "pending") throw new TRPCError({ code: "FORBIDDEN", message: "Hesabınız admin onayını bekliyor" });
-        if (user.status === "rejected") throw new TRPCError({ code: "FORBIDDEN", message: "Hesabınız reddedildi" });
+        if (user.status === "pending") throw new TRPCError({ code: "FORBIDDEN", message: "Hesabınız administratorun təsdiqini gözləyir" });
+        if (user.status === "rejected") throw new TRPCError({ code: "FORBIDDEN", message: "Hesabınız rədd edildi" });
         const token = await signSession(user.id, user.sessionVersion ?? 0);
         ctx.res.cookie(COOKIE_NAME, token, { ...getSessionCookieOptions(ctx.req), maxAge: SESSION_MS });
         await touchLastSignIn(user.id);
@@ -368,7 +352,7 @@ export const appRouter = router({
         await assertTaskScope(ctx.user, task.specialtyId);
         const pending = await countPendingSubmissionsByTask(input.id);
         if (pending > 0) {
-          throw new TRPCError({ code: "BAD_REQUEST", message: "Qiymətləndirilməmiş təhvil var — əvvəlcə hamısını qiymətləndir" });
+          throw new TRPCError({ code: "BAD_REQUEST", message: "Qiymətləndirilməmiş təhvil var — əvvəlcə hamısını qiymətləndirin" });
         }
         await deleteTaskWithSubmissions(input.id);
         return { success: true } as const;
@@ -413,7 +397,7 @@ export const appRouter = router({
         }
         if (input.fileData) {
           const ext = fileExtension(input.fileName ?? "");
-          if (!ext) throw new TRPCError({ code: "BAD_REQUEST", message: "Fayl uzantısı olmalıdır" });
+          if (!ext) throw new TRPCError({ code: "BAD_REQUEST", message: "Faylın genişlənməsi olmalıdır (məs. .pdf)" });
           if (FORBIDDEN_EXTENSIONS.includes(ext) || hasForbiddenExtension(input.fileName ?? "")) {
             throw new TRPCError({ code: "BAD_REQUEST", message: "Bu fayl tipi qadağandır" });
           }
@@ -456,7 +440,7 @@ export const appRouter = router({
         const sub = await getSubmissionById(input.id);
         if (!sub) throw new TRPCError({ code: "NOT_FOUND", message: "Təhvil tapılmadı" });
         if (!isStaff(ctx.user.role) && sub.studentId !== ctx.user.id) {
-          throw new TRPCError({ code: "FORBIDDEN", message: "Bu faylı endirə bilməzsiniz" });
+          throw new TRPCError({ code: "FORBIDDEN", message: "Bu faylı yükləyə bilməzsiniz" });
         }
         if (isStaff(ctx.user.role)) {
           const task = await getTaskById(sub.taskId);
@@ -466,6 +450,7 @@ export const appRouter = router({
         return { fileName: sub.fileName, fileType: sub.fileType, fileData: sub.fileData };
       }),
   }),
+  exams: examRouter,
   lessons: router({
     list: protectedProcedure.input(pageInput).query(async ({ ctx, input }) =>
       listLessons(false, input?.limit, input?.offset, await scopeFor(ctx.user))
@@ -482,7 +467,7 @@ export const appRouter = router({
           throw new TRPCError({ code: "BAD_REQUEST", message: "Dərs tarixi yanlışdır" });
         }
         if (endsAt.getTime() <= startsAt.getTime()) {
-          throw new TRPCError({ code: "BAD_REQUEST", message: "Bitiş başlanğıcdan sonra olmalıdır" });
+          throw new TRPCError({ code: "BAD_REQUEST", message: "Bitmə vaxtı başlanğıcdan sonra olmalıdır" });
         }
         const ids = await getUserSpecialtyIds(ctx.user.id);
         let specialtyId: number | null = null;

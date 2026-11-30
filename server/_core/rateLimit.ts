@@ -45,7 +45,7 @@ export function rejectBatchedAuth(req: Request, res: Response, next: NextFunctio
   next();
 }
 
-const message = { error: "Çox sayda cəhd. 10 dəqiqə sonra yenidən cəhd edin." };
+const message = { error: "Həddindən çox cəhd edildi. 10 dəqiqə sonra yenidən cəhd edin." };
 
 export const loginLimiter = rateLimit({
   windowMs: 10 * 60 * 1000,
@@ -86,5 +86,17 @@ export const registrationIpLimiter = rateLimit({
   legacyHeaders: false,
   keyGenerator: (req) => clientIp(req),
   skip: (req) => !callsProcedure(req, "auth.register"),
+  message,
+});
+
+// İmtahan şifrəsi: əsas qoruma tələbə+imtahan bazlı blokdur (examCodeGuard). Bu, IP bazlı üst
+// sınırdır; bütün sinif NAT arxasında eyni IP-dən gələ bildiyi üçün yüksək saxlanılır.
+export const examStartIpLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  limit: 300,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  keyGenerator: (req) => clientIp(req),
+  skip: (req) => !callsProcedure(req, "exams.start"),
   message,
 });

@@ -29,18 +29,18 @@ export default function Login() {
             {mode === "login" ? "Secure access" : "New member"}
           </p>
           <h1 className="text-3xl font-bold tracking-tight text-slate-950">
-            {mode === "login" ? "Daxil ol" : "Kayıt ol"}
+            {mode === "login" ? "Daxil ol" : "Qeydiyyat"}
           </h1>
           <p className="mt-3 text-sm leading-6 text-slate-500">
             {mode === "login"
-              ? "Email və ya istifadəçi adın ilə şifrəni yaz."
-              : "Hesabını yarat, administrator onayladıqdan sonra daxil ola bilərsən."}
+              ? "Email və ya istifadəçi adını, sonra şifrəni yaz."
+              : "Hesabını yarat, administrator təsdiqlədikdən sonra daxil ola bilərsən."}
           </p>
 
           {registered ? (
             <div className="mt-6 rounded-xl bg-emerald-50 p-4 text-sm leading-6 text-emerald-800">
-              <p className="font-bold">Kayıt alındı ✓</p>
-              <p className="mt-1">Hesabın administrator onayını bekliyor. Onaylandıktan sonra giriş yapabilirsin.</p>
+              <p className="font-bold">Qeydiyyat qəbul edildi ✓</p>
+              <p className="mt-1">Hesabın administratorun təsdiqini gözləyir. Təsdiqləndikdən sonra daxil ola bilərsən.</p>
               <button className="primary mt-4 w-full" onClick={() => { setRegistered(false); setMode("login"); setPassword(""); }}>
                 Giriş ekranına dön
               </button>
@@ -69,7 +69,7 @@ export default function Login() {
                 />
               ) : (
                 <>
-                  <input className="field" required placeholder="Ad Soyad" value={name} onChange={(e) => setName(e.target.value)} />
+                  <input className="field" required placeholder="Ad və soyad" value={name} onChange={(e) => setName(e.target.value)} />
                   <input
                     className="field"
                     required
@@ -79,7 +79,7 @@ export default function Login() {
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
                   />
-                  <input className="field" type="email" placeholder="Email (opsiyonel)" value={email} onChange={(e) => setEmail(e.target.value)} />
+                  <input className="field" type="email" placeholder="Email (istəyə bağlı)" value={email} onChange={(e) => setEmail(e.target.value)} />
                 </>
               )}
               <input
@@ -104,7 +104,7 @@ export default function Login() {
               className="mt-4 w-full text-center text-sm font-semibold text-emerald-600 hover:underline"
               onClick={() => { setMode(mode === "login" ? "register" : "login"); setPassword(""); }}
             >
-              {mode === "login" ? "Hesabın yoxdur? Kayıt ol" : "Artıq hesabın var? Daxil ol"}
+              {mode === "login" ? "Hesabın yoxdur? Qeydiyyatdan keç" : "Artıq hesabın var? Daxil ol"}
             </button>
           )}
           <p className="mt-6 text-center text-xs text-slate-400">Yalnız Zero Day üzvləri üçün</p>

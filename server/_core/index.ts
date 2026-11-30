@@ -8,7 +8,7 @@ import { hashPassword } from "./auth";
 import { adminSeedPasswordProblem } from "./password";
 import { createContext } from "./context";
 import { ENV } from "./env";
-import { loginIpLimiter, loginLimiter, registrationIpLimiter, registrationLimiter, rejectBatchedAuth } from "./rateLimit";
+import { examStartIpLimiter, loginIpLimiter, loginLimiter, registrationIpLimiter, registrationLimiter, rejectBatchedAuth } from "./rateLimit";
 import { serveStatic, setupVite } from "./vite";
 import { ensureAdmin, getDb } from "../db";
 
@@ -67,6 +67,7 @@ async function startServer() {
   app.use("/api/trpc", loginLimiter);
   app.use("/api/trpc", registrationLimiter);
   app.use("/api/trpc", registrationIpLimiter);
+  app.use("/api/trpc", examStartIpLimiter);
   app.use(
     "/api/trpc",
     createExpressMiddleware({

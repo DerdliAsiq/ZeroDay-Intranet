@@ -1,4 +1,4 @@
-import { integer, pgEnum, pgTable, primaryKey, serial, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/pg-core";
+import { boolean, index, integer, jsonb, pgEnum, pgTable, primaryKey, serial, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/pg-core";
 
 export const roleEnum = pgEnum("role", ["admin", "mentor", "student"]);
 export const accountStatusEnum = pgEnum("account_status", ["pending", "approved", "rejected"]);
@@ -80,6 +80,79 @@ export const lessons = pgTable("lessons", {
   createdBy: integer("createdBy").notNull().references(() => users.id, { onDelete: "cascade" }),
 });
 
+export const examStatusEnum = pgEnum("exam_status", ["draft", "active", "closed"]);
+export const examQuestionTypeEnum = pgEnum("exam_question_type", ["single", "multiple", "true_false"]);
+export const examAttemptStatusEnum = pgEnum("exam_attempt_status", ["in_progress", "finished"]);
+export const examResultsModeEnum = pgEnum("exam_results_mode", ["immediate", "manual"]);
+
+export const exams = pgTable("exams", {
+  id: serial("id").primaryKey(),
+  title: varchar("title", { length: 240 }).notNull(),
+  description: text("description"),
+  // restrict: ixtisas silinəndə imtahan "ümumi" olub hamıya açılmasın.
+  specialtyId: integer("specialtyId").references(() => specialties.id, { onDelete: "restrict" }),
+  durationMin: integer("durationMin").notNull(),
+  opensAt: timestamp("opensAt"),
+  closesAt: timestamp("closesAt"),
+  accessCodeHash: text("accessCodeHash"),
+  status: examStatusEnum("status").default("draft").notNull(),
+  // Keçid faizi (1-100): bal × 100 ≥ passPercent × maksimum bal → keçdi.
+  passPercent: integer("passPercent").notNull(),
+  // immediate: tələbə təhvil verən kimi nəticəni görür; manual: mentor elan edəndə (resultsVisible).
+  resultsMode: examResultsModeEnum("resultsMode").default("manual").notNull(),
+  resultsVisible: boolean("resultsVisible").default(false).notNull(),
+  shuffle: boolean("shuffle").default(true).notNull(),
+  // Boş/null = hər yerdən. Doluysa yalnız bu IP/CIDR-lərdən başlamaq olar.
+  allowedIps: text("allowedIps").array(),
+  createdBy: integer("createdBy").notNull().references(() => users.id, { onDelete: "cascade" }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export const examQuestions = pgTable("exam_questions", {
+  id: serial("id").primaryKey(),
+  examId: integer("examId").notNull().references(() => exams.id, { onDelete: "cascade" }),
+  position: integer("position").notNull(),
+  type: examQuestionTypeEnum("type").notNull(),
+  text: text("text").notNull(),
+  options: jsonb("options").$type<string[]>().notNull(),
+  // Düzgün variantların indeksləri (options massivində).
+  correct: jsonb("correct").$type<number[]>().notNull(),
+  points: integer("points").default(1).notNull(),
+}, (table) => ({
+  examIdx: index("exam_questions_exam_idx").on(table.examId),
+}));
+
+export const examAttempts = pgTable("exam_attempts", {
+  id: serial("id").primaryKey(),
+  examId: integer("examId").notNull().references(() => exams.id, { onDelete: "cascade" }),
+  studentId: integer("studentId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  startedAt: timestamp("startedAt").defaultNow().notNull(),
+  deadlineAt: timestamp("deadlineAt").notNull(),
+  submittedAt: timestamp("submittedAt"),
+  score: integer("score"),
+  status: examAttemptStatusEnum("status").default("in_progress").notNull(),
+  // Tələbəyə göstərilən sual sırası və hər sual üçün variant sırası (orijinal indekslər).
+  questionOrder: jsonb("questionOrder").$type<number[]>().notNull(),
+  optionOrder: jsonb("optionOrder").$type<Record<string, number[]>>().notNull(),
+  ip: varchar("ip", { length: 64 }),
+}, (table) => ({
+  examStudentUnique: uniqueIndex("exam_attempts_exam_student_unique").on(table.examId, table.studentId),
+}));
+
+export type ExamAnswerValue = { choices: number[] };
+
+export const examAnswers = pgTable("exam_answers", {
+  id: serial("id").primaryKey(),
+  attemptId: integer("attemptId").notNull().references(() => examAttempts.id, { onDelete: "cascade" }),
+  questionId: integer("questionId").notNull().references(() => examQuestions.id, { onDelete: "cascade" }),
+  answer: jsonb("answer").$type<ExamAnswerValue>().notNull(),
+  isCorrect: boolean("isCorrect"),
+  points: integer("points"),
+  updatedAt: timestamp("updatedAt").defaultNow().notNull(),
+}, (table) => ({
+  attemptQuestionUnique: uniqueIndex("exam_answers_attempt_question_unique").on(table.attemptId, table.questionId),
+}));
+
 export type User = typeof users.$inferSelect;
 export type InsertUser = typeof users.$inferInsert;
 export type Task = typeof tasks.$inferSelect;
@@ -88,3 +161,9 @@ export type Lesson = typeof lessons.$inferSelect;
 export type InsertTask = typeof tasks.$inferInsert;
 export type InsertLesson = typeof lessons.$inferInsert;
 export type InsertSubmission = typeof submissions.$inferInsert;
+export type Exam = typeof exams.$inferSelect;
+export type InsertExam = typeof exams.$inferInsert;
+export type ExamQuestion = typeof examQuestions.$inferSelect;
+export type InsertExamQuestion = typeof examQuestions.$inferInsert;
+export type ExamAttempt = typeof examAttempts.$inferSelect;
+export type ExamAnswer = typeof examAnswers.$inferSelect;

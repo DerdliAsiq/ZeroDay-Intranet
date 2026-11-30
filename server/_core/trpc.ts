@@ -5,10 +5,10 @@ import { ZodError } from "zod";
 import type { TrpcContext } from "./context";
 
 const FRIENDLY_INPUT_MESSAGES: Record<string, string> = {
-  email: "Geçerli bir email adresi girin",
+  email: "Düzgün email ünvanı daxil edin",
   password: "Şifrə ən az 10 simvol olmalıdır",
   username: "İstifadəçi adı 3-30 simvol olmalıdır",
-  name: "Ad Soyad daxil edin",
+  name: "Ad və soyad daxil edin",
   identifier: "Email və ya istifadəçi adı daxil edin",
 };
 
@@ -16,7 +16,7 @@ export function friendlyInputMessage(error: unknown): string | null {
   if (error instanceof ZodError && error.issues.length > 0) {
     const issue = error.issues[0];
     const field = String(issue.path[0] ?? "");
-    return FRIENDLY_INPUT_MESSAGES[field] ?? "Girdiğiniz bilgileri kontrol edin";
+    return FRIENDLY_INPUT_MESSAGES[field] ?? "Daxil etdiyiniz məlumatları yoxlayın";
   }
   return null;
 }

@@ -101,7 +101,7 @@ describe("güvenlik düzeltmeleri", () => {
     const parsed = z.object({ email: z.string().email() }).safeParse({ email: "gecersiz-email" });
     expect(parsed.success).toBe(false);
     if (!parsed.success) {
-      expect(friendlyInputMessage(parsed.error)).toBe("Geçerli bir email adresi girin");
+      expect(friendlyInputMessage(parsed.error)).toBe("Düzgün email ünvanı daxil edin");
     }
   });
 

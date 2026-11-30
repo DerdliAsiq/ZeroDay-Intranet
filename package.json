@@ -15,7 +15,8 @@
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "db:push": "drizzle-kit generate && drizzle-kit migrate"
+    "db:push": "drizzle-kit generate && drizzle-kit migrate",
+    "exam:template": "tsx scripts/generate-exam-template.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",
@@ -63,6 +64,7 @@
     "input-otp": "^1.4.2",
     "jose": "6.1.0",
     "lucide-react": "^0.453.0",
+    "mammoth": "^1.13.0",
     "nanoid": "^5.1.16",
     "next-themes": "^0.4.6",
     "pg": "^8.13.1",
@@ -94,6 +96,7 @@
     "add": "^2.0.6",
     "autoprefixer": "^10.4.20",
     "cross-env": "^7.0.3",
+    "docx": "^9.16.2",
     "drizzle-kit": "^0.31.4",
     "esbuild": "^0.25.0",
     "pnpm": "^10.15.1",

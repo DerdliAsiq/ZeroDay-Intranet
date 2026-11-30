@@ -81,11 +81,11 @@ export default function AdminUsers() {
     onError: (e) => toast.error(e.message),
   });
   const approve = trpc.admin.approve.useMutation({
-    onSuccess: () => { toast.success("Hesab onaylandı"); pending.refetch(); users.refetch(); },
+    onSuccess: () => { toast.success("Hesab təsdiqləndi"); pending.refetch(); users.refetch(); },
     onError: (e) => toast.error(e.message),
   });
   const reject = trpc.admin.reject.useMutation({
-    onSuccess: () => { toast.success("Hesab reddedildi"); pending.refetch(); users.refetch(); },
+    onSuccess: () => { toast.success("Hesab rədd edildi"); pending.refetch(); users.refetch(); },
     onError: (e) => toast.error(e.message),
   });
   const reset = trpc.admin.resetPassword.useMutation({
@@ -117,7 +117,7 @@ export default function AdminUsers() {
     onError: (e) => toast.error(e.message),
   });
   const renameSpecialty = trpc.specialties.rename.useMutation({
-    onSuccess: () => { toast.success("Ad güncəlləndi"); refreshSpecialties(); },
+    onSuccess: () => { toast.success("Ad yeniləndi"); refreshSpecialties(); },
     onError: (e) => toast.error(e.message),
   });
   const removeSpecialty = trpc.specialties.remove.useMutation({
@@ -179,11 +179,11 @@ export default function AdminUsers() {
       </div>
 
       <div className="rounded-2xl border border-slate-200 bg-white p-6">
-        <h3 className="font-bold">Onay bekleyen hesablar ({pending.data?.length ?? 0})</h3>
+        <h3 className="font-bold">Təsdiq gözləyən hesablar ({pending.data?.length ?? 0})</h3>
         <div className="mt-4 overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-slate-100 text-xs text-slate-400">
-              <tr><th className="pb-3">Ad Soyad</th><th className="pb-3">İstifadəçi adı</th><th className="pb-3">Email</th><th className="pb-3">Əməl</th></tr>
+              <tr><th className="pb-3">Ad və soyad</th><th className="pb-3">İstifadəçi adı</th><th className="pb-3">Email</th><th className="pb-3">Əməliyyat</th></tr>
             </thead>
             <tbody>
               {((pending.data ?? []) as { id: number; name: string | null; username: string | null; email: string | null }[]).map((u) => (
@@ -198,14 +198,14 @@ export default function AdminUsers() {
                         disabled={approve.isPending}
                         onClick={() => approve.mutate({ id: u.id })}
                       >
-                        Onayla
+                        Təsdiqlə
                       </button>
                       <button
                         className="rounded-lg bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-100 disabled:opacity-40"
                         disabled={reject.isPending}
                         onClick={() => reject.mutate({ id: u.id })}
                       >
-                        Reddet
+                        Rədd et
                       </button>
                     </div>
                   </td>
@@ -214,7 +214,7 @@ export default function AdminUsers() {
             </tbody>
           </table>
           {pending.isPending && <p className="py-8 text-center text-sm text-slate-400">Yüklənir...</p>}
-          {pending.isSuccess && !pending.data?.length && <p className="py-8 text-center text-sm text-slate-400">Onay bekleyen hesab yoxdur.</p>}
+          {pending.isSuccess && !pending.data?.length && <p className="py-8 text-center text-sm text-slate-400">Təsdiq gözləyən hesab yoxdur.</p>}
           {(pending.data?.length ?? 0) >= pendingLimit && (
             <button className="primary mx-auto mt-4 !py-2 !text-xs" onClick={() => setPendingLimit((v) => v + 200)}>Daha çox yüklə</button>
           )}
@@ -224,9 +224,9 @@ export default function AdminUsers() {
       <div className="rounded-2xl border border-slate-200 bg-white p-6">
         <h3 className="font-bold">Yeni istifadəçi</h3>
         <div className="mt-4 grid gap-3 md:grid-cols-2">
-          <input className="field" placeholder="Ad Soyad" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-          <input className="field" placeholder="İstifadəçi adı (opsiyonel)" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} />
-          <input className="field" placeholder="Email (opsiyonel)" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+          <input className="field" placeholder="Ad və soyad" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          <input className="field" placeholder="İstifadəçi adı (istəyə bağlı)" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} />
+          <input className="field" placeholder="Email (istəyə bağlı)" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
           <PasswordField placeholder="Şifrə (min 10: Aa1@...)" value={form.password} onChange={(v) => setForm({ ...form, password: v })} />
           <select className="field" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as "admin" | "mentor" | "student" })}>
             <option value="student">Tələbə</option>
@@ -254,7 +254,7 @@ export default function AdminUsers() {
                 <th className="pb-3">Email</th>
                 <th className="pb-3">Rol</th>
                 <th className="pb-3">İxtisaslar</th>
-                <th className="pb-3">Əməl</th>
+                <th className="pb-3">Əməliyyat</th>
               </tr>
             </thead>
             <tbody>
@@ -300,7 +300,7 @@ export default function AdminUsers() {
                         className="rounded-lg bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-100"
                         armedClassName="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-bold text-white"
                         pending={remove.isPending}
-                        confirmText="Bəli, hər şeyi ilə silinsin"
+                        confirmText="Bəli, bütün məlumatları ilə silinsin"
                       >
                         Sil
                       </ConfirmButton>
@@ -327,7 +327,7 @@ export default function AdminUsers() {
           {users.isError && (
             <div className="py-8 text-center">
               <p className="text-sm font-semibold text-red-600">Siyahı yüklənmədi</p>
-              <button className="primary mx-auto mt-3 !py-2 text-xs" onClick={() => users.refetch()}>Təkrar yoxla</button>
+              <button className="primary mx-auto mt-3 !py-2 text-xs" onClick={() => users.refetch()}>Yenidən cəhd et</button>
             </div>
           )}
           {users.isSuccess && !users.data?.length && <p className="py-8 text-center text-sm text-slate-400">İstifadəçi yoxdur.</p>}

@@ -3,13 +3,17 @@ import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
 import {
   LayoutDashboard, ClipboardCheck, CalendarDays, Users, LogOut,
-  ShieldCheck, Plus, Upload, Clock3, Menu, X, KeyRound,
+  ShieldCheck, Plus, Upload, Clock3, Menu, X, KeyRound, FileCheck2,
 } from "lucide-react";
 import { toast } from "sonner";
 import Login from "./Login";
 import AdminUsers from "@/components/AdminUsers";
 import AssigneePicker from "@/components/AssigneePicker";
 import ConfirmButton from "@/components/ConfirmButton";
+import ExamsStaff from "@/components/exams/ExamsStaff";
+import ExamsStudent from "@/components/exams/ExamsStudent";
+import { Badge, Card } from "@/components/Panel";
+import { localInputToIso } from "@/lib/dates";
 
 const FILE_TYPE_PRESETS = ["pdf", "doc", "docx", "zip", "txt", "md", "png", "jpg", "py", "js", "ts"];
 
@@ -17,29 +21,14 @@ const nav = [
   { id: "overview", label: "İcmal", icon: LayoutDashboard },
   { id: "tasks", label: "Tapşırıqlar", icon: ClipboardCheck },
   { id: "schedule", label: "Dərs cədvəli", icon: CalendarDays },
+  { id: "exams", label: "İmtahanlar", icon: FileCheck2 },
 ];
-
-function Card({ children, className = "" }: { children: React.ReactNode; className?: string }) {
-  return <div className={`rounded-2xl border border-slate-200 bg-white shadow-[0_8px_30px_rgba(15,23,42,.05)] ${className}`}>{children}</div>;
-}
-
-function Badge({ children, tone = "green" }: { children: React.ReactNode; tone?: "green" | "amber" | "blue" }) {
-  const cls = tone === "green" ? "bg-emerald-50 text-emerald-700" : tone === "amber" ? "bg-amber-50 text-amber-700" : "bg-blue-50 text-blue-700";
-  return <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${cls}`}>{children}</span>;
-}
 
 type SubmissionRow = {
   id: number; studentId: number; taskId: number; fileName: string | null; note: string | null;
   status: string; grade: number | null;
   studentName: string | null; studentEmail: string | null;
 };
-
-// datetime-local değeri saat dilimsizdir; sunucu (UTC) yanlış yorumlamasın diye
-// tarayıcının yerel saatiyle çevirip UTC ISO gönderiyoruz. Boş/geçersizse aynen bırak.
-function localInputToIso(value: string): string {
-  const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? value : d.toISOString();
-}
 
 function DownloadButton({ id, fileName }: { id: number; fileName: string | null }) {
   const [busy, setBusy] = useState(false);
@@ -53,14 +42,14 @@ function DownloadButton({ id, fileName }: { id: number; fileName: string | null 
       a.download = d.fileName || fileName || "fayl";
       a.click();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Endirmə alınmadı");
+      toast.error(e instanceof Error ? e.message : "Yükləmə alınmadı");
     } finally {
       setBusy(false);
     }
   };
   return (
     <button onClick={run} disabled={busy} className="font-semibold text-emerald-700 hover:underline disabled:opacity-50">
-      {busy ? "Hazırlanır..." : fileName || "Faylı endir"}
+      {busy ? "Hazırlanır..." : fileName || "Faylı yüklə"}
     </button>
   );
 }
@@ -188,6 +177,7 @@ export default function Home() {
     overview: "Xoş gəldin",
     tasks: "Tapşırıqlar",
     schedule: "Dərs cədvəli",
+    exams: "İmtahanlar",
     manage: "İdarəetmə mərkəzi",
     users: "İstifadəçilər",
     account: "Hesab",
@@ -262,7 +252,7 @@ export default function Home() {
             <Card className="p-10 text-center">
               <p className="font-bold">Məlumat yüklənmədi</p>
               <p className="mt-2 text-sm text-slate-500">Bağlantını yoxlayıb yenidən cəhd edin.</p>
-              <button className="primary mx-auto mt-4" onClick={() => dash.refetch()}>Təkrar yoxla</button>
+              <button className="primary mx-auto mt-4" onClick={() => dash.refetch()}>Yenidən cəhd et</button>
             </Card>
           ) : (
             <>
@@ -360,10 +350,10 @@ export default function Home() {
                     {((data?.submissions ?? []) as { taskId: number; grade: number | null; feedback: string | null; status: string; taskTitle?: string | null }[]).filter((s) => !(data?.tasks ?? []).some((t: { id: number }) => t.id === s.taskId)).map((s) => (
                       <div key={`${s.taskId}`} className="flex flex-col gap-2 rounded-xl bg-slate-50 p-4 md:flex-row md:items-center md:justify-between">
                         <div>
-                          <p className="font-semibold">{s.taskTitle ?? taskTitles[s.taskId] ?? `Task #${s.taskId}`}</p>
+                          <p className="font-semibold">{s.taskTitle ?? taskTitles[s.taskId] ?? `Tapşırıq #${s.taskId}`}</p>
                           {s.feedback && <p className="mt-1 max-w-2xl rounded-xl bg-emerald-50 p-2 text-sm leading-6 text-emerald-800">Rəy: {s.feedback}</p>}
                         </div>
-                        {s.grade !== null && s.grade !== undefined ? <Badge>Qiymət: {s.grade}/10</Badge> : <Badge tone="amber">{s.status}</Badge>}
+                        {s.grade !== null && s.grade !== undefined ? <Badge>Qiymət: {s.grade}/10</Badge> : <Badge tone="amber">{s.status === "reviewed" ? "Qiymətləndirilib" : "Gözləyir"}</Badge>}
                       </div>
                     ))}
                   </div>
@@ -375,7 +365,7 @@ export default function Home() {
                   <div className="mt-4 grid gap-3 md:grid-cols-2">
                     <input className="field" placeholder="Tapşırıq adı" value={task.title} onChange={(e) => setTask({ ...task, title: e.target.value })} />
                     <input className="field" type="datetime-local" value={task.dueAt} onChange={(e) => setTask({ ...task, dueAt: e.target.value })} />
-                    <textarea className="field min-h-28 md:col-span-2" placeholder="Açıqlama" value={task.description} onChange={(e) => setTask({ ...task, description: e.target.value })} />
+                    <textarea className="field min-h-28 md:col-span-2" placeholder="Təsvir" value={task.description} onChange={(e) => setTask({ ...task, description: e.target.value })} />
                     {isAdmin && (
                       <select
                         className="field md:col-span-2"
@@ -531,7 +521,7 @@ export default function Home() {
                       ))}
                       <input
                         className="field ml-auto w-full !py-2 !text-xs sm:w-56"
-                        placeholder="Ad, task, fayl axtar..."
+                        placeholder="Ad, tapşırıq, fayl axtar..."
                         value={subSearch}
                         onChange={(e) => setSubSearch(e.target.value)}
                       />
@@ -539,7 +529,7 @@ export default function Home() {
                     <div className="mt-5 overflow-x-auto">
                       <table className="w-full text-left text-sm">
                         <thead className="border-b border-slate-100 text-xs text-slate-400">
-                          <tr><th className="pb-3">Tələbə</th><th className="pb-3">Tapşırıq</th><th className="pb-3">Fayl</th><th className="pb-3">Status</th><th className="pb-3">Qiymət</th><th className="pb-3">Əməl</th></tr>
+                          <tr><th className="pb-3">Tələbə</th><th className="pb-3">Tapşırıq</th><th className="pb-3">Fayl</th><th className="pb-3">Status</th><th className="pb-3">Qiymət</th><th className="pb-3">Əməliyyat</th></tr>
                         </thead>
                         <tbody>
                           {visible.map((s) => (
@@ -548,7 +538,7 @@ export default function Home() {
                           <p className="font-semibold">{s.studentName || <span className="text-slate-400">Ad yoxdur</span>}</p>
                           <p className="text-xs text-slate-400">{s.studentEmail || `#${s.studentId}`}</p>
                         </td>
-                        <td>{taskTitles[s.taskId] ?? <span className="text-slate-400">Task #{s.taskId} (silinib)</span>}</td>
+                        <td>{taskTitles[s.taskId] ?? <span className="text-slate-400">Tapşırıq #{s.taskId} (silinib)</span>}</td>
                         <td>
                           {s.fileName ? (
                             <DownloadButton id={s.id} fileName={s.fileName} />
@@ -556,7 +546,7 @@ export default function Home() {
                             <span>{s.note || "—"}</span>
                           )}
                         </td>
-                        <td><Badge tone={s.status === "reviewed" ? "green" : "amber"}>{s.status}</Badge></td>
+                        <td><Badge tone={s.status === "reviewed" ? "green" : "amber"}>{s.status === "reviewed" ? "Qiymətləndirilib" : "Gözləyir"}</Badge></td>
                         <td>
                           {s.grade !== null && s.grade !== undefined ? (
                             <Badge tone="green">{s.grade}/10</Badge>
@@ -614,6 +604,7 @@ export default function Home() {
             </Card>
           )}
 
+          {tab === "exams" && (isStaff ? <ExamsStaff isAdmin={isAdmin} /> : <ExamsStudent />)}
           {tab === "users" && isAdmin && <AdminUsers />}
           {tab === "account" && <Account />}
             </>

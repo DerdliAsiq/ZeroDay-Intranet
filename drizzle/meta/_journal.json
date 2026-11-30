@@ -64,6 +64,13 @@
       "when": 1795995203569,
       "tag": "0008_enable_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795997551276,
+      "tag": "0009_lively_fixer",
+      "breakpoints": true
     }
   ]
 }

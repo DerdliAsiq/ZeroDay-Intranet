@@ -2,10 +2,10 @@ import { TRPCError } from "@trpc/server";
 
 export function validatePassword(pw: string): string | null {
   if (pw.length < 10) return "Şifrə ən az 10 simvol olmalıdır";
-  if (!/[a-z]/.test(pw)) return "Şifrə kiçik hərf ehtiva etməlidir";
-  if (!/[A-Z]/.test(pw)) return "Şifrə böyük hərf ehtiva etməlidir";
-  if (!/[0-9]/.test(pw)) return "Şifrə rəqəm ehtiva etməlidir";
-  if (!/[@#$%&]/.test(pw)) return "Şifrə xüsusi simvol ehtiva etməlidir (@#$%&)";
+  if (!/[a-z]/.test(pw)) return "Şifrədə kiçik hərf olmalıdır";
+  if (!/[A-Z]/.test(pw)) return "Şifrədə böyük hərf olmalıdır";
+  if (!/[0-9]/.test(pw)) return "Şifrədə rəqəm olmalıdır";
+  if (!/[@#$%&]/.test(pw)) return "Şifrədə xüsusi simvol olmalıdır (@#$%&)";
   return null;
 }
 

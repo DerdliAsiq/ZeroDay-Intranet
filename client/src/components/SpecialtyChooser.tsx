@@ -27,7 +27,7 @@ export default function SpecialtyChooser({ showMine = true }: { showMine?: boole
   return (
     <div>
       <p className="text-sm text-slate-500">
-        Ən çox {data.max} ixtisas seçə bilərsiniz. Qoşulduqdan sonra ixtisasdan
+        İstədiyiniz qədər ixtisas seçə bilərsiniz. Qoşulduqdan sonra ixtisasdan
         çıxmaq olmur — dəyişiklik üçün administratora müraciət edin.
       </p>
       {showMine && (
@@ -69,8 +69,8 @@ export default function SpecialtyChooser({ showMine = true }: { showMine?: boole
           ))}
         </div>
       )}
-      {!data.canJoin && mine.length >= data.max && (
-        <p className="mt-4 text-xs text-slate-400">İxtisas limitinə çatmısınız.</p>
+      {data.canJoin && others.length === 0 && mine.length > 0 && (
+        <p className="mt-4 text-xs text-slate-400">Bütün ixtisaslara qoşulmusunuz.</p>
       )}
     </div>
   );

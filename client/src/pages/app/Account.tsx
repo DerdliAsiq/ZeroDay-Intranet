@@ -2,6 +2,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Card } from "@/components/Panel";
+import NewPasswordInput, { isPasswordValid } from "@/components/NewPasswordInput";
 import SpecialtyChooser from "@/components/SpecialtyChooser";
 import { trpc } from "@/lib/trpc";
 
@@ -9,11 +10,15 @@ export default function Account() {
   const { user } = useAuth();
   const [cur, setCur] = useState("");
   const [next, setNext] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [tried, setTried] = useState(false);
   const change = trpc.auth.changePassword.useMutation({
     onSuccess: () => {
       toast.success("Şifrə dəyişdirildi");
       setCur("");
       setNext("");
+      setConfirm("");
+      setTried(false);
     },
     onError: e => toast.error(e.message),
   });
@@ -27,7 +32,7 @@ export default function Account() {
       )}
       <Card className="p-6">
         <h3 className="font-bold">Şifrəni dəyiş</h3>
-        <div className="mt-4 grid max-w-md gap-3">
+        <div className="mt-4 grid max-w-md grid-cols-1 gap-3">
           <input
             className="field"
             type="password"
@@ -37,19 +42,24 @@ export default function Account() {
             value={cur}
             onChange={e => setCur(e.target.value)}
           />
-          <input
-            className="field"
-            type="password"
-            autoComplete="new-password"
-            placeholder="Yeni şifrə (min 10: Aa1@...)"
-            aria-label="Yeni şifrə"
+          <NewPasswordInput
             value={next}
-            onChange={e => setNext(e.target.value)}
+            onChange={setNext}
+            confirm={confirm}
+            onConfirmChange={setConfirm}
+            showErrors={tried}
+            label="Yeni şifrə"
           />
           <button
             className="primary"
             disabled={change.isPending || !cur || !next}
-            onClick={() => change.mutate({ current: cur, next })}
+            onClick={() => {
+              if (!isPasswordValid(next) || confirm !== next) {
+                setTried(true);
+                return;
+              }
+              change.mutate({ current: cur, next });
+            }}
           >
             Yadda saxla
           </button>

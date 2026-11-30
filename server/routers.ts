@@ -1,4 +1,4 @@
-import { COOKIE_NAME, MAX_STUDENT_SPECIALTIES, MAX_UPLOAD_BYTES, MAX_UPLOAD_MB, SESSION_MS } from "@shared/const";
+import { COOKIE_NAME, MAX_UPLOAD_BYTES, MAX_UPLOAD_MB, SESSION_MS } from "@shared/const";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { hashPassword, signSession, verifyPassword } from "./_core/auth";
@@ -17,6 +17,7 @@ import {
   createSubmission,
   createTask,
   createUser,
+  createUserWithSpecialties,
   deleteSpecialty,
   dashboardStats,
   deleteLesson,
@@ -95,9 +96,15 @@ export const appRouter = router({
         username: z.string().min(3).max(30),
         password: z.string().min(10),
         email: z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? undefined : v), z.string().trim().email().optional()),
+        specialtyIds: z.array(z.number().int().positive()).max(100).optional(),
       }))
       .mutation(async ({ input }) => {
         assertPassword(input.password);
+        const specialtyIds = Array.from(new Set(input.specialtyIds ?? []));
+        // Sistemdə ixtisas varsa, qeydiyyatda ən azı biri seçilməlidir.
+        if (specialtyIds.length === 0 && (await listSpecialties()).length > 0) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "Ən azı bir ixtisas seçin" });
+        }
         const username = input.username.trim().toLowerCase();
         if (!USERNAME_RE.test(username)) {
           throw new TRPCError({ code: "BAD_REQUEST", message: "İstifadəçi adı 3-30 simvol olmalıdır (a-z, 0-9, _ . ' -)" });
@@ -110,7 +117,7 @@ export const appRouter = router({
           throw new TRPCError({ code: "CONFLICT", message: "Bu email artıq mövcuddur" });
         }
         try {
-          await createUser({
+          const created = await createUserWithSpecialties({
             name: input.name.trim(),
             username,
             email,
@@ -118,7 +125,8 @@ export const appRouter = router({
             role: "student",
             status: "pending",
             loginMethod: "password",
-          });
+          }, specialtyIds);
+          if (created === "not_found") throw new TRPCError({ code: "BAD_REQUEST", message: "Seçilən ixtisas tapılmadı" });
         } catch (e) {
           if (isUniqueViolation(e)) throw new TRPCError({ code: "CONFLICT", message: "Bu istifadəçi adı və ya email artıq mövcuddur" });
           throw e;
@@ -247,14 +255,17 @@ export const appRouter = router({
   }),
   specialties: router({
     list: adminProcedure.query(() => listSpecialties()),
-    // Tələbənin seçim ekranı üçün: yalnız id və ad, öz ixtisasları və limit.
+    // Qeydiyyat forması üçün (giriş tələb etmir): yalnız id və ad.
+    publicList: publicProcedure.query(async () =>
+      (await listSpecialties()).map((s) => ({ id: s.id, name: s.name }))
+    ),
+    // Tələbənin seçim ekranı üçün: yalnız id və ad, öz ixtisasları.
     available: protectedProcedure.query(async ({ ctx }) => {
       const [all, mine] = await Promise.all([listSpecialties(), getUserSpecialtyIds(ctx.user.id)]);
       return {
         specialties: all.map((s) => ({ id: s.id, name: s.name })),
         mine,
-        max: MAX_STUDENT_SPECIALTIES,
-        canJoin: ctx.user.role === "student" && mine.length < MAX_STUDENT_SPECIALTIES,
+        canJoin: ctx.user.role === "student",
       };
     }),
     // Tələbə ixtisasa özü qoşulur; çıxış endpoint-i qəsdən yoxdur — silməni yalnız admin edir.
@@ -264,11 +275,8 @@ export const appRouter = router({
         if (ctx.user.role !== "student") {
           throw new TRPCError({ code: "FORBIDDEN", message: "İxtisası yalnız tələbələr özü seçə bilər" });
         }
-        const result = await addUserSpecialty(ctx.user.id, input.specialtyId, MAX_STUDENT_SPECIALTIES);
+        const result = await addUserSpecialty(ctx.user.id, input.specialtyId);
         if (result === "not_found") throw new TRPCError({ code: "NOT_FOUND", message: "İxtisas tapılmadı" });
-        if (result === "limit") {
-          throw new TRPCError({ code: "BAD_REQUEST", message: `Ən çox ${MAX_STUDENT_SPECIALTIES} ixtisas seçə bilərsiniz` });
-        }
         return { success: true, alreadyJoined: result === "exists" } as const;
       }),
     assignments: adminProcedure.query(() => listAllUserSpecialties()),

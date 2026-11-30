@@ -51,19 +51,13 @@ describe("tələbənin ixtisas seçməsi", () => {
     vi.mocked(addUserSpecialty).mockResolvedValue("added");
     await expect(appRouter.createCaller(context("student")).specialties.join({ specialtyId: 2 }))
       .resolves.toEqual({ success: true, alreadyJoined: false });
-    expect(addUserSpecialty).toHaveBeenCalledWith(5, 2, expect.any(Number));
+    expect(addUserSpecialty).toHaveBeenCalledWith(5, 2);
   });
 
   it("təkrar qoşulma xəta vermir", async () => {
     vi.mocked(addUserSpecialty).mockResolvedValue("exists");
     await expect(appRouter.createCaller(context("student")).specialties.join({ specialtyId: 1 }))
       .resolves.toEqual({ success: true, alreadyJoined: true });
-  });
-
-  it("limit keçiləndə BAD_REQUEST", async () => {
-    vi.mocked(addUserSpecialty).mockResolvedValue("limit");
-    await expect(appRouter.createCaller(context("student")).specialties.join({ specialtyId: 2 }))
-      .rejects.toMatchObject({ code: "BAD_REQUEST" });
   });
 
   it("mövcud olmayan ixtisas NOT_FOUND", async () => {

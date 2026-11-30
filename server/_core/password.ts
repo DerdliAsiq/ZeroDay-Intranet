@@ -1,12 +1,8 @@
 import { TRPCError } from "@trpc/server";
+import { validatePasswordRules } from "@shared/password";
 
 export function validatePassword(pw: string): string | null {
-  if (pw.length < 10) return "Şifrə ən az 10 simvol olmalıdır";
-  if (!/[a-z]/.test(pw)) return "Şifrədə kiçik hərf olmalıdır";
-  if (!/[A-Z]/.test(pw)) return "Şifrədə böyük hərf olmalıdır";
-  if (!/[0-9]/.test(pw)) return "Şifrədə rəqəm olmalıdır";
-  if (!/[@#$%&]/.test(pw)) return "Şifrədə xüsusi simvol olmalıdır (@#$%&)";
-  return null;
+  return validatePasswordRules(pw);
 }
 
 export function assertPassword(pw: string): void {

@@ -22,6 +22,8 @@ vi.mock("./db", async (importOriginal) => {
     getUserByEmail: vi.fn(),
     getUserByIdentifier: vi.fn(),
     createUser: vi.fn(),
+    createUserWithSpecialties: vi.fn(),
+    listSpecialties: vi.fn(async () => []),
     listPendingUsers: vi.fn(),
     setUserStatus: vi.fn(),
   };
@@ -29,6 +31,8 @@ vi.mock("./db", async (importOriginal) => {
 
 import {
   createUser,
+  createUserWithSpecialties,
+  listSpecialties,
   getUserByEmail,
   getUserByIdentifier,
   getUserById,
@@ -83,12 +87,15 @@ const userRow = (overrides: Record<string, unknown> = {}) => ({
 });
 
 describe("self registration + admin approval", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(listSpecialties).mockResolvedValue([]);
+  });
 
   it("pending hesap oluşturur, username'i normalize eder", async () => {
     vi.mocked(getUserByUsername).mockResolvedValue(undefined);
     vi.mocked(getUserByEmail).mockResolvedValue(undefined);
-    vi.mocked(createUser).mockResolvedValue(userRow({ status: "pending" }) as never);
+    vi.mocked(createUserWithSpecialties).mockResolvedValue({ user: userRow({ status: "pending" }) } as never);
 
     const result = await appRouter.createCaller(context().ctx).auth.register({
       name: "Test Student",
@@ -98,16 +105,16 @@ describe("self registration + admin approval", () => {
     });
 
     expect(result).toEqual({ success: true });
-    expect(createUser).toHaveBeenCalledWith(expect.objectContaining({ username: "ogrenci1", email: "student@example.com", role: "student", status: "pending" }));
+    expect(createUserWithSpecialties).toHaveBeenCalledWith(expect.objectContaining({ username: "ogrenci1", email: "student@example.com", role: "student", status: "pending" }), []);
   });
 
   it("email olmadan da kayıt alır", async () => {
     vi.mocked(getUserByUsername).mockResolvedValue(undefined);
-    vi.mocked(createUser).mockResolvedValue(userRow() as never);
+    vi.mocked(createUserWithSpecialties).mockResolvedValue({ user: userRow() } as never);
     await expect(
       appRouter.createCaller(context().ctx).auth.register({ name: "Test", username: "user_1", password: "Sifre123@@" })
     ).resolves.toEqual({ success: true });
-    expect(createUser).toHaveBeenCalledWith(expect.objectContaining({ email: null }));
+    expect(createUserWithSpecialties).toHaveBeenCalledWith(expect.objectContaining({ email: null }), []);
   });
 
   it("doppelgänger username ve zayıf şifreyi reddeder", async () => {
@@ -123,6 +130,39 @@ describe("self registration + admin approval", () => {
     await expect(
       appRouter.createCaller(context().ctx).auth.register({ name: "Test", username: "ogrenci1", password: "Sifre123@@" })
     ).rejects.toMatchObject({ code: "CONFLICT" });
+  });
+
+  it("qeydiyyatda seçilən ixtisaslar (təkrarsız) birlikdə yazılır", async () => {
+    vi.mocked(getUserByUsername).mockResolvedValue(undefined);
+    vi.mocked(listSpecialties).mockResolvedValue([{ id: 1, name: "A" }, { id: 2, name: "B" }] as never);
+    vi.mocked(createUserWithSpecialties).mockResolvedValue({ user: userRow({ status: "pending" }) } as never);
+    await expect(
+      appRouter.createCaller(context().ctx).auth.register({ name: "Test", username: "user_2", password: "Sifre123@@", specialtyIds: [2, 1, 2] })
+    ).resolves.toEqual({ success: true });
+    expect(createUserWithSpecialties).toHaveBeenCalledWith(expect.objectContaining({ status: "pending" }), [2, 1]);
+  });
+
+  it("ixtisas varsa seçimsiz qeydiyyat rədd olunur", async () => {
+    vi.mocked(getUserByUsername).mockResolvedValue(undefined);
+    vi.mocked(listSpecialties).mockResolvedValue([{ id: 1, name: "A" }] as never);
+    await expect(
+      appRouter.createCaller(context().ctx).auth.register({ name: "Test", username: "user_3", password: "Sifre123@@" })
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    expect(createUserWithSpecialties).not.toHaveBeenCalled();
+  });
+
+  it("mövcud olmayan ixtisas BAD_REQUEST qaytarır", async () => {
+    vi.mocked(getUserByUsername).mockResolvedValue(undefined);
+    vi.mocked(listSpecialties).mockResolvedValue([{ id: 1, name: "A" }] as never);
+    vi.mocked(createUserWithSpecialties).mockResolvedValue("not_found");
+    await expect(
+      appRouter.createCaller(context().ctx).auth.register({ name: "Test", username: "user_4", password: "Sifre123@@", specialtyIds: [99] })
+    ).rejects.toMatchObject({ code: "BAD_REQUEST", message: "Seçilən ixtisas tapılmadı" });
+  });
+
+  it("ixtisas siyahısı girişsiz görünür (yalnız id və ad)", async () => {
+    vi.mocked(listSpecialties).mockResolvedValue([{ id: 1, name: "A", createdAt: new Date() }] as never);
+    await expect(appRouter.createCaller(context().ctx).specialties.publicList()).resolves.toEqual([{ id: 1, name: "A" }]);
   });
 
   it("pending/rejected hesap giriş yapamaz, onaylı hesap username ve email ile girer", async () => {

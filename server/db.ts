@@ -58,25 +58,41 @@ export async function deleteSpecialty(id: number) {
   return db.delete(specialties).where(eq(specialties.id, id));
 }
 
-export type JoinSpecialtyResult = "added" | "exists" | "limit" | "not_found";
+export type JoinSpecialtyResult = "added" | "exists" | "not_found";
 
 // Tələbənin özünün ixtisasa qoşulması: yalnız əlavə edir, heç vaxt silmir.
-// İstifadəçi sətri kilidlənir ki, paralel sorğular limiti keçə bilməsin.
-export async function addUserSpecialty(userId: number, specialtyId: number, max: number): Promise<JoinSpecialtyResult> {
+export async function addUserSpecialty(userId: number, specialtyId: number): Promise<JoinSpecialtyResult> {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
+  const exists = await db.select({ id: specialties.id }).from(specialties).where(eq(specialties.id, specialtyId)).limit(1);
+  if (!exists.length) return "not_found";
+  const inserted = await db
+    .insert(userSpecialties)
+    .values({ userId, specialtyId })
+    .onConflictDoNothing()
+    .returning({ userId: userSpecialties.userId });
+  return inserted.length ? "added" : "exists";
+}
+
+// Qeydiyyat: istifadəçi və seçdiyi ixtisaslar bir tranzaksiyada yazılır.
+// Mövcud olmayan ixtisas ID-si olarsa heç nə yazılmır ("not_found").
+export async function createUserWithSpecialties(
+  v: InsertUser,
+  specialtyIds: number[],
+): Promise<{ user: typeof users.$inferSelect } | "not_found"> {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  const unique = Array.from(new Set(specialtyIds));
   return db.transaction(async (tx) => {
-    await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for("update");
-    const exists = await tx.select({ id: specialties.id }).from(specialties).where(eq(specialties.id, specialtyId)).limit(1);
-    if (!exists.length) return "not_found";
-    const current = await tx
-      .select({ specialtyId: userSpecialties.specialtyId })
-      .from(userSpecialties)
-      .where(eq(userSpecialties.userId, userId));
-    if (current.some((r) => r.specialtyId === specialtyId)) return "exists";
-    if (current.length >= max) return "limit";
-    await tx.insert(userSpecialties).values({ userId, specialtyId }).onConflictDoNothing();
-    return "added";
+    if (unique.length) {
+      const found = await tx.select({ id: specialties.id }).from(specialties).where(inArray(specialties.id, unique));
+      if (found.length !== unique.length) return "not_found" as const;
+    }
+    const [user] = await tx.insert(users).values(v).returning();
+    if (unique.length) {
+      await tx.insert(userSpecialties).values(unique.map((specialtyId) => ({ userId: user.id, specialtyId })));
+    }
+    return { user };
   });
 }
 

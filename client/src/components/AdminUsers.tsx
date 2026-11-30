@@ -184,7 +184,7 @@ export default function AdminUsers() {
         <div className="mt-4 overflow-x-auto">
           <table className="stack-table w-full text-left text-sm">
             <thead className="border-b border-slate-100 text-xs text-slate-400">
-              <tr><th className="pb-3">Ad və soyad</th><th className="pb-3">İstifadəçi adı</th><th className="pb-3">Email</th><th className="pb-3">Əməliyyat</th></tr>
+              <tr><th className="pb-3">Ad və soyad</th><th className="pb-3">İstifadəçi adı</th><th className="pb-3">Email</th><th className="pb-3">Seçdiyi ixtisaslar</th><th className="pb-3">Əməliyyat</th></tr>
             </thead>
             <tbody>
               {((pending.data ?? []) as { id: number; name: string | null; username: string | null; email: string | null }[]).map((u) => (
@@ -192,6 +192,15 @@ export default function AdminUsers() {
                   <td className="py-3 font-semibold">{u.name}</td>
                   <td data-label="İstifadəçi adı" className="py-3 text-slate-500">{u.username || "—"}</td>
                   <td data-label="Email" className="py-3 text-slate-500">{u.email || "—"}</td>
+                  <td data-label="Seçdiyi ixtisaslar" className="py-3 pr-3">
+                    <SpecialtyPicker
+                      userId={u.id}
+                      role="student"
+                      selected={(assignments.data ?? []).filter((a) => a.userId === u.id).map((a) => a.specialtyId)}
+                      specialties={(specialtyList.data ?? []) as { id: number; name: string }[]}
+                      onSave={(id, ids) => setUserSpecialties.mutate({ userId: id, specialtyIds: ids })}
+                    />
+                  </td>
                   <td className="py-3">
                     <div className="flex gap-2">
                       <button
@@ -228,7 +237,7 @@ export default function AdminUsers() {
           <input className="field" placeholder="Ad və soyad" aria-label="Ad və soyad" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           <input className="field" placeholder="İstifadəçi adı (istəyə bağlı)" aria-label="İstifadəçi adı (istəyə bağlı)" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} />
           <input className="field" placeholder="Email (istəyə bağlı)" aria-label="Email (istəyə bağlı)" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-          <PasswordField placeholder="Şifrə (min 10: Aa1@...)" value={form.password} onChange={(v) => setForm({ ...form, password: v })} />
+          <PasswordField placeholder="Şifrə (min 10: Aa1!...)" value={form.password} onChange={(v) => setForm({ ...form, password: v })} />
           <select className="field" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as "admin" | "mentor" | "student" })}>
             <option value="student">Tələbə</option>
             <option value="mentor">Mentor</option>

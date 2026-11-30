@@ -17,12 +17,14 @@ vi.mock("./db", async (importOriginal) => {
     getUserByUsername: vi.fn(),
     getUserByEmail: vi.fn(),
     createUser: vi.fn(),
+    createUserWithSpecialties: vi.fn(),
+    listSpecialties: vi.fn(async () => []),
     updateUserPassword: vi.fn(),
     setUserStatus: vi.fn(),
   };
 });
 
-import { createUser, getUserById, setUserStatus, updateUserPassword } from "./db";
+import { createUser, createUserWithSpecialties, getUserById, setUserStatus, updateUserPassword } from "./db";
 
 const baseUser = {
   id: 2,
@@ -71,7 +73,7 @@ describe("güvenlik düzeltmeleri", () => {
 
   it("DB unique hatası register'da CONFLICT'e çevrilir", async () => {
     vi.mocked(getUserById).mockResolvedValue(undefined);
-    vi.mocked(createUser).mockRejectedValue({ code: "23505" });
+    vi.mocked(createUserWithSpecialties).mockRejectedValue({ code: "23505" });
     await expect(
       appRouter.createCaller(context()).auth.register({ name: "Test", username: "ogrenci1", password: "Sifre123@@" })
     ).rejects.toMatchObject({ code: "CONFLICT" });
@@ -88,11 +90,11 @@ describe("güvenlik düzeltmeleri", () => {
   });
 
   it("boş email ile self-registration çalışır", async () => {
-    vi.mocked(createUser).mockResolvedValue(baseUser as never);
+    vi.mocked(createUserWithSpecialties).mockResolvedValue({ user: baseUser } as never);
     await expect(
       appRouter.createCaller(context()).auth.register({ name: "Test", username: "ogrenci2", password: "Sifre123@@", email: "" })
     ).resolves.toEqual({ success: true });
-    expect(createUser).toHaveBeenCalledWith(expect.objectContaining({ email: null }));
+    expect(createUserWithSpecialties).toHaveBeenCalledWith(expect.objectContaining({ email: null }), []);
   });
 
   it("Zod doğrulama hataları anlaşılır mesaja çevrilir", async () => {

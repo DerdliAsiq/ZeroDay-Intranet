@@ -1,6 +1,8 @@
 import { useState } from "react";
-import { ShieldCheck } from "lucide-react";
+import { Check, ShieldCheck } from "lucide-react";
 import { useAuth } from "@/_core/hooks/useAuth";
+import NewPasswordInput, { isPasswordValid } from "@/components/NewPasswordInput";
+import { trpc } from "@/lib/trpc";
 
 export default function Login() {
   const { login, loggingIn, loginError, register, registering, registerError } = useAuth();
@@ -11,6 +13,16 @@ export default function Login() {
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [registered, setRegistered] = useState(false);
+  const [picked, setPicked] = useState<number[]>([]);
+  const [pickError, setPickError] = useState(false);
+  const [confirm, setConfirm] = useState("");
+  const [pwTried, setPwTried] = useState(false);
+  const specialties = trpc.specialties.publicList.useQuery(undefined, { enabled: mode === "register" });
+  const specialtyList = specialties.data ?? [];
+  const togglePick = (id: number) => {
+    setPickError(false);
+    setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+  };
 
   return (
     <main className="grid min-h-screen place-items-center bg-[var(--app-bg)] p-6">
@@ -41,7 +53,7 @@ export default function Login() {
             <div className="mt-6 rounded-xl bg-emerald-50 p-4 text-sm leading-6 text-emerald-800">
               <p className="font-bold">Qeydiyyat qəbul edildi ✓</p>
               <p className="mt-1">Hesabın administratorun təsdiqini gözləyir. Təsdiqləndikdən sonra daxil ola bilərsən.</p>
-              <button className="primary mt-4 w-full" onClick={() => { setRegistered(false); setMode("login"); setPassword(""); }}>
+              <button className="primary mt-4 w-full" onClick={() => { setRegistered(false); setMode("login"); setPassword(""); setConfirm(""); setPicked([]); setPwTried(false); }}>
                 Giriş ekranına dön
               </button>
             </div>
@@ -53,7 +65,12 @@ export default function Login() {
                 if (mode === "login") {
                   login(identifier.trim(), password);
                 } else {
-                  register({ name: name.trim(), username: username.trim(), password, email: email.trim() || undefined })
+                  const pwOk = isPasswordValid(password) && confirm === password;
+                  const pickOk = specialtyList.length === 0 || picked.length > 0;
+                  setPwTried(!pwOk);
+                  setPickError(!pickOk);
+                  if (!pwOk || !pickOk) return;
+                  register({ name: name.trim(), username: username.trim(), password, email: email.trim() || undefined, specialtyIds: picked })
                     .then(() => setRegistered(true))
                     .catch(() => undefined);
                 }
@@ -82,15 +99,56 @@ export default function Login() {
                   <input className="field" type="email" placeholder="Email (istəyə bağlı)" aria-label="Email (istəyə bağlı)" value={email} onChange={(e) => setEmail(e.target.value)} />
                 </>
               )}
-              <input
-                className="field"
-                type="password"
-                required
-                placeholder={mode === "login" ? "Şifrə" : "Şifrə (min 10: Aa1@...)"}
-                minLength={mode === "register" ? 10 : undefined}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
+              {mode === "login" ? (
+                <input
+                  className="field"
+                  type="password"
+                  required
+                  placeholder="Şifrə"
+                  aria-label="Şifrə"
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+              ) : (
+                <NewPasswordInput
+                  value={password}
+                  onChange={setPassword}
+                  confirm={confirm}
+                  onConfirmChange={setConfirm}
+                  showErrors={pwTried}
+                  label="Şifrə yarat"
+                />
+              )}
+              {mode === "register" && pwTried && confirm !== password && confirm.length === 0 && (
+                <p className="-mt-1 text-xs font-semibold text-red-600">Şifrəni təkrar yazın</p>
+              )}
+              {mode === "register" && specialtyList.length > 0 && (
+                <fieldset className="mt-1">
+                  <legend className="text-sm font-semibold text-slate-700">İxtisas seç</legend>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    Bir və ya bir neçə ixtisas seç. Sonradan ixtisasdan çıxmaq olmur.
+                  </p>
+                  <div className="mt-2.5 flex flex-wrap gap-2">
+                    {specialtyList.map((s) => {
+                      const on = picked.includes(s.id);
+                      return (
+                        <button
+                          key={s.id}
+                          type="button"
+                          aria-pressed={on}
+                          onClick={() => togglePick(s.id)}
+                          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${on ? "border-emerald-500 bg-emerald-500 text-white" : "border-slate-200 bg-slate-50 text-slate-600 hover:border-emerald-300"}`}
+                        >
+                          {on && <Check size={13} />}
+                          {s.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {pickError && <p className="mt-2 text-sm font-semibold text-red-600">Ən azı bir ixtisas seçin</p>}
+                </fieldset>
+              )}
               {loginError && <p className="text-sm font-semibold text-red-600">{loginError.message}</p>}
               {registerError && <p className="text-sm font-semibold text-red-600">{registerError.message}</p>}
               <button className="primary" type="submit" disabled={loggingIn || registering}>
@@ -102,7 +160,7 @@ export default function Login() {
           {!registered && (
             <button
               className="mt-4 w-full text-center text-sm font-semibold text-emerald-600 hover:underline"
-              onClick={() => { setMode(mode === "login" ? "register" : "login"); setPassword(""); }}
+              onClick={() => { setMode(mode === "login" ? "register" : "login"); setPassword(""); setConfirm(""); setPwTried(false); }}
             >
               {mode === "login" ? "Hesabın yoxdur? Qeydiyyatdan keç" : "Artıq hesabın var? Daxil ol"}
             </button>

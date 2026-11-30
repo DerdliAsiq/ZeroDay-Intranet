@@ -96,6 +96,17 @@ export function useRefreshLists() {
   };
 }
 
+export function dataUrlToBlob(dataUrl: string): Blob | null {
+  // Boş (0 bayt) fayl FileReader-dən "data:" kimi gəlir.
+  if (dataUrl === "data:") return new Blob([], { type: "application/octet-stream" });
+  const m = /^data:[^,]*;base64,([A-Za-z0-9+/]*={0,2})$/.exec(dataUrl);
+  if (!m) return null;
+  const bin = atob(m[1]);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Blob([bytes], { type: "application/octet-stream" });
+}
+
 export function DownloadButton({
   id,
   fileName,
@@ -109,10 +120,16 @@ export function DownloadButton({
     setBusy(true);
     try {
       const d = await utils.client.submissions.download.query({ id });
+      // Serverdən gələn mətni heç vaxt birbaşa href etmirik ("javascript:" XSS idi):
+      // yalnız base64 data URL-i baytlara çevirib Blob kimi yükləyirik.
+      const blob = dataUrlToBlob(String(d.fileData ?? ""));
+      if (!blob) throw new Error("Fayl zədəlidir və ya formatı yanlışdır");
+      const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
-      a.href = d.fileData as string;
+      a.href = url;
       a.download = d.fileName || fileName || "fayl";
       a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Yükləmə alınmadı");
     } finally {

@@ -89,7 +89,7 @@ describe("ixtisas bazlı yetki ayrımı", () => {
     await appRouter.createCaller(context("mentor", 2)).tasks.list();
     expect(listTasks).toHaveBeenCalledWith(expect.objectContaining({ staff: true, specialtyIds: [2] }));
     await appRouter.createCaller(context("mentor", 2)).submissions.list();
-    expect(listSubmissions).toHaveBeenCalledWith(undefined, undefined, undefined, [2]);
+    expect(listSubmissions).toHaveBeenCalledWith(undefined, undefined, undefined, [2], 2);
     await appRouter.createCaller(context("mentor", 2)).students.list();
     expect(listStudents).toHaveBeenCalledWith([2]);
   });

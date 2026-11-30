@@ -17,6 +17,7 @@ import {
   getAttempt,
   getExamById,
   getUserSpecialtyIds,
+  listAllUserSpecialties,
   listAttemptAnswers,
   listExamAnswers,
   listExamAttempts,
@@ -45,7 +46,7 @@ import {
   type StoredQuestion,
 } from "./exams";
 import { MAX_DOCX_BYTES, parseExamDocx } from "./examImport";
-import { assertSpecialtyScope, isStaff, resolveCreateSpecialty, scopeFor } from "./scope";
+import { assertCanModify, assertSpecialtyScope, isStaff, resolveCreateSpecialty, scopeFor } from "./scope";
 
 const SCOPE_MSG = "Bu imtahan sizin ixtisasınıza aid deyil";
 // Şəbəkə gecikməsi üçün: son saniyədə göndərilən cavab itməsin.
@@ -107,11 +108,21 @@ function staffExamView(exam: Exam) {
   return { ...rest, hasAccessCode: !!accessCodeHash };
 }
 
-async function requireStaffExam(user: { id: number; role: string }, id: number) {
+// "read": ixtisas daxilində baxmaq. "write": dəyişmək — ümumi imtahanı yalnız admin və ya yaradan.
+async function requireStaffExam(user: { id: number; role: string }, id: number, mode: "read" | "write" = "write") {
   const exam = await getExamById(id);
   if (!exam) throw new TRPCError({ code: "NOT_FOUND", message: "İmtahan tapılmadı" });
-  await assertSpecialtyScope(user, exam.specialtyId, SCOPE_MSG);
+  if (mode === "write") await assertCanModify(user, exam, SCOPE_MSG);
+  else await assertSpecialtyScope(user, exam.specialtyId, SCOPE_MSG);
   return exam;
+}
+
+// Ümumi imtahanın nəticələri: yaradan olmayan mentor yalnız öz ixtisaslarındakı tələbələri görür.
+async function visibleStudentFilter(user: { id: number; role: string }, exam: Pick<Exam, "specialtyId" | "createdBy">) {
+  if (user.role === "admin" || exam.specialtyId !== null || exam.createdBy === user.id) return () => true;
+  const [mine, all] = await Promise.all([getUserSpecialtyIds(user.id), listAllUserSpecialties()]);
+  const allowed = new Set(all.filter((a) => mine.includes(a.specialtyId)).map((a) => a.userId));
+  return (studentId: number) => allowed.has(studentId);
 }
 
 // Tələbə üçün: başqa ixtisasın və ya qaralama imtahanı "tapılmadı" kimi görünür.
@@ -193,7 +204,7 @@ export const examRouter = router({
   }),
 
   get: mentorProcedure.input(z.object({ id: z.number().int() })).query(async ({ ctx, input }) => {
-    const exam = await requireStaffExam(ctx.user, input.id);
+    const exam = await requireStaffExam(ctx.user, input.id, "read");
     const [questions, attemptCount] = await Promise.all([storedQuestions(exam.id), countExamAttempts(exam.id)]);
     return {
       exam: staffExamView(exam),
@@ -239,7 +250,7 @@ export const examRouter = router({
     }),
 
   setAccessCode: mentorProcedure
-    .input(z.object({ id: z.number().int(), code: z.string().trim().min(4).max(64) }))
+    .input(z.object({ id: z.number().int(), code: z.string().trim().min(6, "İmtahan şifrəsi ən az 6 simvol olmalıdır").max(64) }))
     .mutation(async ({ ctx, input }) => {
       const exam = await requireStaffExam(ctx.user, input.id);
       await updateExam(exam.id, { accessCodeHash: await hashPassword(input.code) });
@@ -440,7 +451,7 @@ export const examRouter = router({
 
   // Staff: bütün cəhdlər, nəticələr və xülasə. Vaxtı bitmiş, təhvil verilməmiş cəhdlər burada bağlanır.
   results: mentorProcedure.input(z.object({ id: z.number().int() })).query(async ({ ctx, input }) => {
-    const exam = await requireStaffExam(ctx.user, input.id);
+    const exam = await requireStaffExam(ctx.user, input.id, "read");
     const now = Date.now();
     let attempts = await listExamAttempts(exam.id);
     const stale = attempts.filter((a) => a.status === "in_progress" && (a.deadlineAt.getTime() + SAVE_GRACE_MS <= now || exam.status === "closed"));
@@ -450,7 +461,8 @@ export const examRouter = router({
     }
     const [questions, answers] = await Promise.all([storedQuestions(exam.id), listExamAnswers(exam.id)]);
     const max = maxScore(questions);
-    const rows = attempts.map((a) => ({
+    const visible = await visibleStudentFilter(ctx.user, exam);
+    const rows = attempts.filter((a) => visible(a.studentId)).map((a) => ({
       id: a.id, studentId: a.studentId, studentName: a.studentName, studentUsername: a.studentUsername,
       startedAt: a.startedAt, deadlineAt: a.deadlineAt, submittedAt: a.submittedAt, status: a.status, ip: a.ip,
       result: a.status === "finished" && a.score !== null ? computeResult(a.score, max, exam.passPercent) : null,

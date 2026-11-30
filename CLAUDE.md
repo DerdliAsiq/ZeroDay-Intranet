@@ -44,4 +44,4 @@ ZeroDay Intranet: a student-club intranet (tasks, submissions/grading, lesson sc
 ## Working agreement
 
 - Never push without explicit permission ("izinsiz push yok"); local commits are fine.
-- No git credential helper/SSH keys are configured; pushes use a one-time PAT in an inline URL. Never persist tokens in git config or repo files.
+- GitHub auth uses a user-level git credential store (`~/.config/git/credentials`, global `credential.helper`); `git push origin main` works without inline tokens. Never copy the token into repo files or repo-local git config.

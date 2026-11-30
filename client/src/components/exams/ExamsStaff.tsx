@@ -355,8 +355,8 @@ function ExamDetailView({ examId, isAdmin, onBack }: { examId: number; isAdmin: 
         </div>
         <p className="mt-2 text-xs text-slate-500">Şifrəni yalnız imtahan otağında deyin. Sistem şifrəni saxlamır (yalnız yoxlayır) — onu özünüz yadda saxlayın. Dəyişsəniz, başlamış cəhdlər təsirlənmir.</p>
         <div className="mt-4 flex max-w-md gap-2">
-          <input className="field" type="text" autoComplete="off" placeholder={e.hasAccessCode ? "Yeni şifrə (ən azı 4 simvol, 6+ tövsiyə)" : "Şifrə (ən azı 4 simvol, 6+ tövsiyə)"} value={code} onChange={(ev) => setCode(ev.target.value)} />
-          <button className="primary shrink-0" disabled={code.trim().length < 4 || setAccessCode.isPending} onClick={() => setAccessCode.mutate({ id: examId, code })}>Təyin et</button>
+          <input className="field" type="text" autoComplete="off" placeholder={e.hasAccessCode ? "Yeni şifrə (ən azı 6 simvol)" : "Şifrə (ən azı 6 simvol)"} value={code} onChange={(ev) => setCode(ev.target.value)} />
+          <button className="primary shrink-0" disabled={code.trim().length < 6 || setAccessCode.isPending} onClick={() => setAccessCode.mutate({ id: examId, code })}>Təyin et</button>
         </div>
       </Card>
 

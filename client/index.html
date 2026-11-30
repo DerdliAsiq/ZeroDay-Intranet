@@ -5,17 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
     <title>Zero Day Intranet</title>
-    <script>
-      // Tema React yüklənməmişdən əvvəl tətbiq olunsun ki, qaranlıq rejimdə ağ "yanıb-sönmə" olmasın.
-      (function () {
-        try {
-          var t = localStorage.getItem("theme");
-          if (t === "dark" || (!t && window.matchMedia("(prefers-color-scheme: dark)").matches)) {
-            document.documentElement.classList.add("dark");
-          }
-        } catch (e) {}
-      })();
-    </script>
+    <!-- Tema React yüklənməmişdən əvvəl tətbiq olunsun (ağ "yanıb-sönmə" olmasın). Ayrı fayldadır ki, CSP inline skriptə icazə verməsin. -->
+    <script src="/theme-init.js"></script>
   </head>
   <body>
     <div id="root"></div>

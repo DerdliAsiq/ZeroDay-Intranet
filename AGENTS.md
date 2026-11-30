@@ -21,4 +21,4 @@
 
 ## Working agreement
 - Do not push without explicit permission; local commits are fine. The user has repeatedly asked for "izinsiz push yok".
-- No git credential helper or SSH keys are configured; pushes are done with a one-time PAT in an inline URL. Never persist tokens in git config or repo files.
+- GitHub auth uses a user-level git credential store (`~/.config/git/credentials`, global `credential.helper`); `git push origin main` works without inline tokens. Never copy the token into repo files or repo-local git config.

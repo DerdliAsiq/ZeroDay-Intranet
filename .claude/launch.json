@@ -6,6 +6,12 @@
       "runtimeExecutable": "pnpm",
       "runtimeArgs": ["dev"],
       "port": 3000
+    },
+    {
+      "name": "prod-local",
+      "runtimeExecutable": "env",
+      "runtimeArgs": ["NODE_ENV=production", "PORT=3999", "TRUST_PROXY=0", "node", "dist/index.js"],
+      "port": 3999
     }
   ]
 }

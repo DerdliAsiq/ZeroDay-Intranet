@@ -35,3 +35,36 @@ export async function resolveCreateSpecialty(user: { id: number; role: string },
   if (ids.length === 0) throw new TRPCError({ code: "FORBIDDEN", message: "Sizə ixtisas təyin edilməyib" });
   return requested && ids.includes(requested) ? requested : ids[0];
 }
+
+const GENERAL_MSG = "Ümumi qeydi yalnız administrator və ya onu yaradan dəyişə bilər";
+
+// Yazma əməliyyatları: ümumi (ixtisassız) qeydə yalnız admin və ya onu yaradan toxuna bilər;
+// əks halda istənilən ixtisaslı mentor admin'in ümumi tapşırıq/dərs/imtahanını silə bilərdi.
+export async function assertCanModify(
+  user: { id: number; role: string },
+  record: { specialtyId: number | null; createdBy: number | null },
+  message?: string,
+) {
+  if (user.role === "admin") return;
+  if (record.specialtyId === null) {
+    if (record.createdBy !== user.id) throw new TRPCError({ code: "FORBIDDEN", message: GENERAL_MSG });
+    return;
+  }
+  await assertSpecialtyScope(user, record.specialtyId, message);
+}
+
+// Mentorun tələbə işinə (təhvil, imtahan cəhdi) baxması: ixtisaslı qeyddə ixtisas yoxlanır;
+// ümumi qeyddə yalnız yaradan və ya tələbə ilə ortaq ixtisası olan mentor görür.
+export async function canSeeStudentWork(
+  user: { id: number; role: string },
+  record: { specialtyId: number | null; createdBy: number | null } | undefined,
+  studentSpecialtyIds: () => Promise<number[]>,
+): Promise<boolean> {
+  if (user.role === "admin") return true;
+  if (!record) return false;
+  const mine = await getUserSpecialtyIds(user.id);
+  if (record.specialtyId !== null) return mine.includes(record.specialtyId);
+  if (record.createdBy === user.id) return true;
+  const theirs = await studentSpecialtyIds();
+  return mine.some((id) => theirs.includes(id));
+}

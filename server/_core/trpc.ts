@@ -6,26 +6,43 @@ import type { TrpcContext } from "./context";
 
 const FRIENDLY_INPUT_MESSAGES: Record<string, string> = {
   email: "Düzgün email ünvanı daxil edin",
-  password: "Şifrə ən az 10 simvol olmalıdır",
+  password: "Şifrə 10-128 simvol olmalıdır",
+  next: "Yeni şifrə 10-128 simvol olmalıdır",
   username: "İstifadəçi adı 3-30 simvol olmalıdır",
   name: "Ad və soyad daxil edin",
   identifier: "Email və ya istifadəçi adı daxil edin",
+  code: "İmtahan şifrəsi 6-64 simvol olmalıdır",
 };
 
-export function friendlyInputMessage(error: unknown): string | null {
+// Eyni sahə adı fərqli qaydalarla işlədilən prosedurlar (məs. login'də şifrə qaydası yoxlanmır).
+const FRIENDLY_BY_PROCEDURE: Record<string, Record<string, string>> = {
+  "auth.login": { password: "Şifrəni daxil edin" },
+  "exams.start": { code: "İmtahan şifrəsini daxil edin" },
+};
+
+export function friendlyInputMessage(error: unknown, path?: string): string | null {
   if (error instanceof ZodError && error.issues.length > 0) {
     const issue = error.issues[0];
     const field = String(issue.path[0] ?? "");
-    return FRIENDLY_INPUT_MESSAGES[field] ?? "Daxil etdiyiniz məlumatları yoxlayın";
+    const specific = path ? FRIENDLY_BY_PROCEDURE[path]?.[field] : undefined;
+    return specific ?? FRIENDLY_INPUT_MESSAGES[field] ?? "Daxil etdiyiniz məlumatları yoxlayın";
   }
   return null;
 }
 
+export const INTERNAL_ERR_MSG = "Server xətası baş verdi — bir az sonra yenidən cəhd edin";
+
 const t = initTRPC.context<TrpcContext>().create({
   transformer: superjson,
-  errorFormatter({ shape, error }) {
-    const message = friendlyInputMessage(error.cause);
-    return message ? { ...shape, message } : shape;
+  errorFormatter({ shape, error, path }) {
+    const message = friendlyInputMessage(error.cause, path);
+    if (message) return { ...shape, message };
+    // Gözlənilməz xətanın mətni (məs. "Failed query: select ... params: ...") istifadəçiyə getmir.
+    if (error.code === "INTERNAL_SERVER_ERROR" && process.env.NODE_ENV === "production") {
+      const { stack: _stack, ...data } = shape.data;
+      return { ...shape, message: INTERNAL_ERR_MSG, data };
+    }
+    return shape;
   },
 });
 

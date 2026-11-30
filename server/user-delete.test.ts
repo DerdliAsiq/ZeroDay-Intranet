@@ -44,6 +44,6 @@ describe("admin.deleteUser cascade", () => {
 
   it("başqası cascade ilə silinir", async () => {
     await expect(appRouter.createCaller(context(7)).admin.deleteUser({ id: 2 })).resolves.toEqual({ success: true });
-    expect(deleteUserCascade).toHaveBeenCalledWith(2);
+    expect(deleteUserCascade).toHaveBeenCalledWith(2, 7);
   });
 });

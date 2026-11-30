@@ -41,7 +41,7 @@ describe("tasks.remove pending qaydası", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(getUserSpecialtyIds).mockResolvedValue([1]);
-    vi.mocked(getTaskById).mockResolvedValue({ id: 1, status: "active", specialtyId: null, dueAt: null, assigneeIds: null } as never);
+    vi.mocked(getTaskById).mockResolvedValue({ id: 1, status: "active", specialtyId: 1, dueAt: null, assigneeIds: null, createdBy: 2 } as never);
   });
 
   it("pending təhvil varsa bloklayır", async () => {
@@ -69,7 +69,7 @@ describe("submissions.create qoruması", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(getUserSpecialtyIds).mockResolvedValue([1]);
-    vi.mocked(getTaskById).mockResolvedValue({ id: 1, status: "active", specialtyId: null, dueAt: null, assigneeIds: null } as never);
+    vi.mocked(getTaskById).mockResolvedValue({ id: 1, status: "active", specialtyId: 1, dueAt: null, assigneeIds: null, createdBy: 2 } as never);
   });
 
   it("mentor təhvil verə bilməz", async () => {
@@ -97,7 +97,7 @@ describe("submissions.download", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(getUserSpecialtyIds).mockResolvedValue([1]);
-    vi.mocked(getTaskById).mockResolvedValue({ id: 1, status: "active", specialtyId: null, dueAt: null, assigneeIds: null } as never);
+    vi.mocked(getTaskById).mockResolvedValue({ id: 1, status: "active", specialtyId: 1, dueAt: null, assigneeIds: null, createdBy: 2 } as never);
   });
 
   it("yad tələbə endirə bilməz", async () => {

@@ -16,6 +16,19 @@ export function specialtyScope(column: AnyPgColumn, ids: number[]): SQL {
   return or(isNull(column), inArray(column, ids))!;
 }
 
+// Mentorun görə biləcəyi təhvillər: öz ixtisaslarının tapşırıqları; ümumi (NULL) tapşırıqda isə
+// yalnız özünün yaratdığı tapşırıq və ya tələbə ilə ortaq ixtisas (başqa ixtisasın tələbəsi görünmür).
+export function staffSubmissionScope(ids: number[], viewerId?: number): SQL {
+  if (ids.length === 0) return sql`1 = 0`;
+  const generalVisible = viewerId === undefined
+    ? sql`EXISTS (SELECT 1 FROM "user_specialties" us WHERE us."userId" = ${submissions.studentId} AND ${inArray(sql`us."specialtyId"`, ids)})`
+    : or(
+        eq(tasks.createdBy, viewerId),
+        sql`EXISTS (SELECT 1 FROM "user_specialties" us WHERE us."userId" = ${submissions.studentId} AND ${inArray(sql`us."specialtyId"`, ids)})`,
+      )!;
+  return or(inArray(tasks.specialtyId, ids), and(isNull(tasks.specialtyId), generalVisible))!;
+}
+
 const DEFAULT_LIST_LIMIT = 200;
 
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -217,13 +230,23 @@ export async function listStudents(specialtyIds?: number[]) {
   return base.where(where).orderBy(users.name).groupBy(users.id, users.name, users.email);
 }
 
-export async function updateUserPassword(id: number, passwordHash: string) {
+// Yeni sessionVersion qaytarır ki, şifrəni dəyişən istifadəçiyə yeni token verilə bilsin.
+export async function updateUserPassword(id: number, passwordHash: string): Promise<number | undefined> {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
-  return db
+  const rows = await db
     .update(users)
     .set({ passwordHash, sessionVersion: sql`${users.sessionVersion} + 1` })
-    .where(eq(users.id, id));
+    .where(eq(users.id, id))
+    .returning({ sessionVersion: users.sessionVersion });
+  return rows[0]?.sessionVersion;
+}
+
+// İstifadəçinin bütün token'lərini etibarsız edir (çıxışda).
+export async function bumpSessionVersion(id: number) {
+  const db = await getDb();
+  if (!db) return;
+  await db.update(users).set({ sessionVersion: sql`${users.sessionVersion} + 1` }).where(eq(users.id, id));
 }
 
 export async function touchLastSignIn(id: number) {
@@ -232,17 +255,17 @@ export async function touchLastSignIn(id: number) {
   await db.update(users).set({ lastSignedIn: new Date() }).where(eq(users.id, id));
 }
 
-export async function deleteUserCascade(id: number) {
+// İstifadəçinin öz işləri (təhvillər, imtahan cəhdləri) silinir. Yaratdığı tapşırıq, dərs və
+// imtahanlar isə silən admin'ə keçir — əks halda mentoru silmək bütün tələbələrin təhvil və
+// imtahan nəticələrini də silirdi (createdBy FK cascade).
+export async function deleteUserCascade(id: number, reassignTo: number) {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
   return db.transaction(async (tx) => {
     await tx.delete(submissions).where(eq(submissions.studentId, id));
-    const owned = await tx.select({ id: tasks.id }).from(tasks).where(eq(tasks.createdBy, id));
-    for (const t of owned) {
-      await tx.delete(submissions).where(eq(submissions.taskId, t.id));
-    }
-    if (owned.length) await tx.delete(tasks).where(eq(tasks.createdBy, id));
-    await tx.delete(lessons).where(eq(lessons.createdBy, id));
+    await tx.update(tasks).set({ createdBy: reassignTo }).where(eq(tasks.createdBy, id));
+    await tx.update(lessons).set({ createdBy: reassignTo }).where(eq(lessons.createdBy, id));
+    await tx.update(exams).set({ createdBy: reassignTo }).where(eq(exams.createdBy, id));
     const assigned = await tx.select().from(tasks).where(sql`${id} = ANY("tasks"."assigneeIds")`);
     for (const t of assigned) {
       await tx
@@ -323,7 +346,7 @@ export async function getSubmissionById(id: number) {
   return r[0];
 }
 
-export async function listSubmissions(studentId?: number, limit = DEFAULT_LIST_LIMIT, offset = 0, specialtyIds?: number[]) {
+export async function listSubmissions(studentId?: number, limit = DEFAULT_LIST_LIMIT, offset = 0, specialtyIds?: number[], viewerId?: number) {
   const db = await getDb();
   if (!db) return [];
   const base = db
@@ -351,7 +374,7 @@ export async function listSubmissions(studentId?: number, limit = DEFAULT_LIST_L
     .leftJoin(tasks, eq(submissions.taskId, tasks.id));
   if (studentId) return base.where(eq(submissions.studentId, studentId)).orderBy(desc(submissions.submittedAt)).limit(limit).offset(offset);
   if (specialtyIds !== undefined) {
-    const cond = specialtyScope(tasks.specialtyId, specialtyIds);
+    const cond = staffSubmissionScope(specialtyIds, viewerId);
     return base.where(cond).orderBy(desc(submissions.submittedAt)).limit(limit).offset(offset);
   }
   return base.orderBy(desc(submissions.submittedAt)).limit(limit).offset(offset);
@@ -437,7 +460,7 @@ export async function dashboardStats(
   const ids = opts.specialtyIds;
   if (opts.staff || opts.userId === undefined) {
     const taskCond = combine(eq(tasks.status, "active"), scope(tasks.specialtyId, ids));
-    const subCond = scope(tasks.specialtyId, ids);
+    const subCond = ids === undefined ? undefined : staffSubmissionScope(ids, opts.userId);
     const lessonCond = combine(eq(lessons.status, "active"), scope(lessons.specialtyId, ids));
     const [t, s, l, u] = await Promise.all([
       db.select({ n: sql<number>`count(*)` }).from(tasks).where(taskCond),

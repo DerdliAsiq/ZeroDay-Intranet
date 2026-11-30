@@ -4,7 +4,7 @@ import { ArrowLeft, Download, FileUp, KeyRound, Plus, RefreshCw } from "lucide-r
 import { toast } from "sonner";
 import type { AppRouter } from "../../../../server/routers";
 import ConfirmButton from "@/components/ConfirmButton";
-import { Badge, Card } from "@/components/Panel";
+import { Badge, Card, PageSkeleton, SkeletonLines } from "@/components/Panel";
 import { dateToLocalInput, formatDateTime, localInputToIso } from "@/lib/dates";
 import { trpc } from "@/lib/trpc";
 
@@ -247,7 +247,7 @@ function ResultsSection({ examId, detail, onChanged }: { examId: number; detail:
       {manual && !detail.exam.resultsVisible && (
         <p className="mt-3 text-xs text-slate-500">Elan edəndən sonra keçid faizi kilidlənir.</p>
       )}
-      {results.isPending ? <p className="py-8 text-center text-sm text-slate-400">Yüklənir...</p> : results.isError ? (
+      {results.isPending ? <SkeletonLines /> : results.isError ? (
         <p className="py-8 text-center text-sm text-rose-600">{results.error.message}</p>
       ) : (
         <>
@@ -306,7 +306,7 @@ function ExamDetailView({ examId, isAdmin, onBack }: { examId: number; isAdmin: 
   const setStatus = trpc.exams.setStatus.useMutation({ onSuccess: () => { toast.success("Vəziyyət yeniləndi"); refresh(); }, onError: (e) => toast.error(e.message) });
   const remove = trpc.exams.remove.useMutation({ onSuccess: () => { toast.success("İmtahan silindi"); utils.exams.list.invalidate(); onBack(); }, onError: (e) => toast.error(e.message) });
 
-  if (detail.isPending) return <Card className="p-10 text-center text-sm text-slate-400">Yüklənir...</Card>;
+  if (detail.isPending) return <PageSkeleton />;
   if (detail.isError) return <Card className="p-10 text-center text-sm text-rose-600">{detail.error.message}</Card>;
   const d = detail.data;
   const e = d.exam;
@@ -379,8 +379,10 @@ function ExamDetailView({ examId, isAdmin, onBack }: { examId: number; isAdmin: 
   );
 }
 
-export default function ExamsStaff({ isAdmin }: { isAdmin: boolean }) {
-  const [selected, setSelected] = useState<number | null>(null);
+// Seçilmiş imtahan URL-də saxlanılır (#/imtahanlar/5): yeniləyəndə və "Geri" ilə itmir.
+export default function ExamsStaff({
+  isAdmin, selectedId: selected, onSelect: setSelected,
+}: { isAdmin: boolean; selectedId: number | null; onSelect: (id: number | null) => void }) {
   const [form, setForm] = useState<Form>(EMPTY_FORM);
   const [creating, setCreating] = useState(false);
   const list = trpc.exams.list.useQuery();
@@ -412,7 +414,7 @@ export default function ExamsStaff({ isAdmin }: { isAdmin: boolean }) {
 
       <Card className="p-6">
         <h3 className="font-bold">İmtahanlar</h3>
-        {list.isPending ? <p className="py-8 text-center text-sm text-slate-400">Yüklənir...</p> : list.isError ? (
+        {list.isPending ? <SkeletonLines /> : list.isError ? (
           <p className="py-8 text-center text-sm text-rose-600">{list.error.message}</p>
         ) : exams.length === 0 ? (
           <p className="py-8 text-center text-sm text-slate-400">Hələ imtahan yoxdur.</p>

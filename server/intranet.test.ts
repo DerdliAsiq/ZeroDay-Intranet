@@ -138,10 +138,19 @@ describe("Zero Day intranet access", () => {
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
   });
 
-  it("rejects oversized file uploads", async () => {
-    const big = "a".repeat(134_000_000);
+  it("rejects file uploads over the 20MB limit", async () => {
+    // base64: 4 simvol = 3 bayt → 28M simvol ≈ 21MB.
+    const big = "a".repeat(28_000_000);
     await expect(
       appRouter.createCaller(context("student")).submissions.create({ taskId: 1, fileName: "big.bin", fileData: big })
-    ).rejects.toMatchObject({ code: "PAYLOAD_TOO_LARGE" });
+    ).rejects.toMatchObject({ code: "PAYLOAD_TOO_LARGE", message: "Fayl 20MB-dan böyük ola bilməz" });
+  });
+
+  it("does not size-reject files just under the limit", async () => {
+    const ok = "a".repeat(25_000_000); // ≈ 18.75MB
+    const result = await appRouter.createCaller(context("student"))
+      .submissions.create({ taskId: 1, fileName: "ok.pdf", fileData: ok })
+      .catch((e: { code?: string }) => e);
+    expect((result as { code?: string })?.code).not.toBe("PAYLOAD_TOO_LARGE");
   });
 });

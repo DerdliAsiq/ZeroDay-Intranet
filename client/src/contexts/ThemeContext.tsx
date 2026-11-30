@@ -23,8 +23,11 @@ export function ThemeProvider({
 }: ThemeProviderProps) {
   const [theme, setTheme] = useState<Theme>(() => {
     if (switchable) {
-      const stored = localStorage.getItem("theme");
-      return (stored as Theme) || defaultTheme;
+      // Seçim yoxdursa sistemin (OS) temasına uy.
+      let stored: string | null = null;
+      try { stored = localStorage.getItem("theme"); } catch { /* gizli rejim */ }
+      if (stored === "light" || stored === "dark") return stored;
+      return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : defaultTheme;
     }
     return defaultTheme;
   });
@@ -38,7 +41,7 @@ export function ThemeProvider({
     }
 
     if (switchable) {
-      localStorage.setItem("theme", theme);
+      try { localStorage.setItem("theme", theme); } catch { /* gizli rejim */ }
     }
   }, [theme, switchable]);
 

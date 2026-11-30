@@ -40,8 +40,10 @@ async function startServer() {
     res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
     next();
   });
-  app.use(express.json({ limit: "150mb" }));
-  app.use(express.urlencoded({ limit: "150mb", extended: true }));
+  // 20MB fayl base64-də ~27MB olur; JSON gövdəsi üçün kiçik ehtiyatla 30mb. Daha böyük
+  // gövdələr parse edilmədən 413 ilə rədd olunur (yaddaş qorunur).
+  app.use(express.json({ limit: "30mb" }));
+  app.use(express.urlencoded({ limit: "1mb", extended: true }));
 
   app.get("/api/health", (_req, res) => {
     res.json({ ok: true, time: new Date().toISOString() });

@@ -3,6 +3,7 @@ import { trpc } from "@/lib/trpc";
 import { Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
 import ConfirmButton from "./ConfirmButton";
+import { SkeletonLines } from "./Panel";
 
 const ROLE_LABELS: Record<string, string> = { admin: "Administrator", mentor: "Mentor", student: "Tələbə" };
 
@@ -136,7 +137,7 @@ export default function AdminUsers() {
         <div className="mt-4 flex gap-2">
           <input
             className="field"
-            placeholder="Yeni ixtisas adı"
+            placeholder="Yeni ixtisas adı" aria-label="Yeni ixtisas adı"
             value={newSpecialty}
             onChange={(e) => setNewSpecialty(e.target.value)}
           />
@@ -213,7 +214,7 @@ export default function AdminUsers() {
               ))}
             </tbody>
           </table>
-          {pending.isPending && <p className="py-8 text-center text-sm text-slate-400">Yüklənir...</p>}
+          {pending.isPending && <SkeletonLines />}
           {pending.isSuccess && !pending.data?.length && <p className="py-8 text-center text-sm text-slate-400">Təsdiq gözləyən hesab yoxdur.</p>}
           {(pending.data?.length ?? 0) >= pendingLimit && (
             <button className="primary mx-auto mt-4 !py-2 !text-xs" onClick={() => setPendingLimit((v) => v + 200)}>Daha çox yüklə</button>
@@ -224,9 +225,9 @@ export default function AdminUsers() {
       <div className="rounded-2xl border border-slate-200 bg-white p-6">
         <h3 className="font-bold">Yeni istifadəçi</h3>
         <div className="mt-4 grid gap-3 md:grid-cols-2">
-          <input className="field" placeholder="Ad və soyad" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-          <input className="field" placeholder="İstifadəçi adı (istəyə bağlı)" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} />
-          <input className="field" placeholder="Email (istəyə bağlı)" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+          <input className="field" placeholder="Ad və soyad" aria-label="Ad və soyad" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          <input className="field" placeholder="İstifadəçi adı (istəyə bağlı)" aria-label="İstifadəçi adı (istəyə bağlı)" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} />
+          <input className="field" placeholder="Email (istəyə bağlı)" aria-label="Email (istəyə bağlı)" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
           <PasswordField placeholder="Şifrə (min 10: Aa1@...)" value={form.password} onChange={(v) => setForm({ ...form, password: v })} />
           <select className="field" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as "admin" | "mentor" | "student" })}>
             <option value="student">Tələbə</option>
@@ -323,7 +324,7 @@ export default function AdminUsers() {
               ))}
             </tbody>
           </table>
-          {users.isPending && <p className="py-8 text-center text-sm text-slate-400">Yüklənir...</p>}
+          {users.isPending && <SkeletonLines />}
           {users.isError && (
             <div className="py-8 text-center">
               <p className="text-sm font-semibold text-red-600">Siyahı yüklənmədi</p>

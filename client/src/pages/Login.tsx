@@ -13,10 +13,10 @@ export default function Login() {
   const [registered, setRegistered] = useState(false);
 
   return (
-    <main className="grid min-h-screen place-items-center bg-[#f6f8fb] p-6">
+    <main className="grid min-h-screen place-items-center bg-[var(--app-bg)] p-6">
       <div className="w-full max-w-md">
         <div className="mb-8 flex items-center gap-3">
-          <div className="grid size-11 place-items-center rounded-xl bg-slate-950 text-emerald-400">
+          <div className="theme-fixed grid size-11 place-items-center rounded-xl bg-slate-950 text-emerald-400">
             <ShieldCheck size={22} />
           </div>
           <div>
@@ -63,23 +63,23 @@ export default function Login() {
                 <input
                   className="field"
                   required
-                  placeholder="Email və ya istifadəçi adı"
+                  placeholder="Email və ya istifadəçi adı" aria-label="Email və ya istifadəçi adı"
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
                 />
               ) : (
                 <>
-                  <input className="field" required placeholder="Ad və soyad" value={name} onChange={(e) => setName(e.target.value)} />
+                  <input className="field" required placeholder="Ad və soyad" aria-label="Ad və soyad" value={name} onChange={(e) => setName(e.target.value)} />
                   <input
                     className="field"
                     required
                     minLength={3}
                     maxLength={30}
-                    placeholder="İstifadəçi adı"
+                    placeholder="İstifadəçi adı" aria-label="İstifadəçi adı"
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
                   />
-                  <input className="field" type="email" placeholder="Email (istəyə bağlı)" value={email} onChange={(e) => setEmail(e.target.value)} />
+                  <input className="field" type="email" placeholder="Email (istəyə bağlı)" aria-label="Email (istəyə bağlı)" value={email} onChange={(e) => setEmail(e.target.value)} />
                 </>
               )}
               <input

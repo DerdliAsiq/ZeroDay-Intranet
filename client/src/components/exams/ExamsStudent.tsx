@@ -4,7 +4,7 @@ import { ArrowLeft, Clock3, KeyRound, Lock } from "lucide-react";
 import { toast } from "sonner";
 import type { AppRouter } from "../../../../server/routers";
 import ConfirmButton from "@/components/ConfirmButton";
-import { Badge, Card } from "@/components/Panel";
+import { Badge, Card, PageSkeleton } from "@/components/Panel";
 import { formatDateTime } from "@/lib/dates";
 import { trpc } from "@/lib/trpc";
 
@@ -78,7 +78,7 @@ function ExamRunner({ examId, onExit }: { examId: number; onExit: () => void }) 
     }
   }, [inProgress, remaining, examId, submit]);
 
-  if (attempt.isPending) return <Card className="p-10 text-center text-sm text-slate-400">Yüklənir...</Card>;
+  if (attempt.isPending) return <PageSkeleton />;
   if (attempt.isError) return <Card className="p-10 text-center text-sm text-rose-600">{attempt.error.message}</Card>;
   const d = attempt.data;
 
@@ -148,7 +148,15 @@ function ExamRunner({ examId, onExit }: { examId: number; onExit: () => void }) 
           {d.questions.map((q, i) => {
             const done = (answers[String(q.id)] ?? []).length > 0;
             return (
-              <a key={q.id} href={`#q-${q.id}`} className={`grid size-8 place-items-center rounded-lg text-xs font-bold ${done ? "bg-emerald-500 text-white" : "bg-slate-100 text-slate-500"}`}>{i + 1}</a>
+              <button
+                key={q.id}
+                type="button"
+                aria-label={`Sual ${i + 1}${done ? " (cavablandırılıb)" : ""}`}
+                onClick={() => document.getElementById(`q-${q.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" })}
+                className={`grid size-8 place-items-center rounded-lg text-xs font-bold ${done ? "bg-emerald-500 text-white" : "bg-slate-100 text-slate-500"}`}
+              >
+                {i + 1}
+              </button>
             );
           })}
         </div>
@@ -159,8 +167,8 @@ function ExamRunner({ examId, onExit }: { examId: number; onExit: () => void }) 
         const chosen = answers[key] ?? [];
         const state = saveState[key];
         return (
-          <Card key={q.id} className="scroll-mt-48 p-6">
-            <div id={`q-${q.id}`} className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+          <Card key={q.id} className="p-6">
+            <div id={`q-${q.id}`} className="scroll-mt-56 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
               <span><b className="text-slate-900">Sual {i + 1}</b> · {q.points} bal · {q.type === "multiple" ? "bir neçə cavab seçin" : "bir cavab seçin"}</span>
               <span className={state === "error" ? "text-rose-600" : "text-slate-400"}>
                 {state === "saving" ? "Saxlanılır..." : state === "saved" ? "Saxlanıldı ✓" : state === "error" ? "Saxlanılmadı" : ""}
@@ -191,9 +199,11 @@ function ExamRunner({ examId, onExit }: { examId: number; onExit: () => void }) 
   );
 }
 
-export default function ExamsStudent() {
+// Açıq imtahan URL-də saxlanılır (#/imtahanlar/5): səhifə yenilənəndə tələbə birbaşa imtahana qayıdır.
+export default function ExamsStudent({
+  activeExamId: active, onOpen: setActive,
+}: { activeExamId: number | null; onOpen: (id: number | null) => void }) {
   const list = trpc.exams.list.useQuery();
-  const [active, setActive] = useState<number | null>(null);
   const [codes, setCodes] = useState<Record<number, string>>({});
   const start = trpc.exams.start.useMutation({
     onSuccess: (r, v) => {
@@ -215,7 +225,7 @@ export default function ExamsStudent() {
     );
   }
 
-  if (list.isPending) return <Card className="p-10 text-center text-sm text-slate-400">Yüklənir...</Card>;
+  if (list.isPending) return <PageSkeleton />;
   if (list.isError) return <Card className="p-10 text-center text-sm text-rose-600">{list.error.message}</Card>;
   const exams = list.data.role === "student" ? list.data.exams : [];
   if (exams.length === 0) return <Card className="p-10 text-center text-sm text-slate-400">Hələ imtahan yoxdur.</Card>;

@@ -1,0 +1,280 @@
+import { useState } from "react";
+import { CalendarDays, Plus } from "lucide-react";
+import { toast } from "sonner";
+import ConfirmButton from "@/components/ConfirmButton";
+import { Badge, Card } from "@/components/Panel";
+import { localInputToIso } from "@/lib/dates";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { formatDateTime, formatTime } from "@/lib/dates";
+import { trpc } from "@/lib/trpc";
+import { DashFallback, useRefreshLists, type PageProps } from "./shared";
+
+const EMPTY_LESSON = {
+  title: "",
+  instructor: "",
+  track: "",
+  room: "",
+  startsAt: "",
+  endsAt: "",
+  specialtyId: null as number | null,
+};
+
+export default function Schedule({ isStaff, isAdmin }: PageProps) {
+  const dash = trpc.dashboard.useQuery();
+  const refreshAll = useRefreshLists();
+  const allLessons = trpc.lessons.listAll.useQuery(undefined, {
+    enabled: isStaff,
+  });
+  const specialtyList = trpc.specialties.list.useQuery(undefined, {
+    enabled: isAdmin,
+  });
+  const [lesson, setLesson] = useState(EMPTY_LESSON);
+  const [creating, setCreating] = useState(false);
+  const createLesson = trpc.lessons.create.useMutation({
+    onSuccess: () => {
+      toast.success("Dərs əlavə edildi");
+      setLesson(EMPTY_LESSON);
+      setCreating(false);
+      refreshAll();
+    },
+    onError: e => toast.error(e.message),
+  });
+  const setLessonStatus = trpc.lessons.setStatus.useMutation({
+    onSuccess: () => {
+      toast.success("Yeniləndi");
+      refreshAll();
+    },
+    onError: e => toast.error(e.message),
+  });
+  const removeLesson = trpc.lessons.remove.useMutation({
+    onSuccess: () => {
+      toast.success("Silindi");
+      refreshAll();
+    },
+    onError: e => toast.error(e.message),
+  });
+
+  if (!dash.data) return <DashFallback dash={dash} />;
+  const data = dash.data;
+  return (
+    <section>
+      {isStaff && (
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-slate-500">
+            {(data?.lessons ?? []).length} aktiv dərs
+          </p>
+          <button className="primary" onClick={() => setCreating(true)}>
+            <Plus size={16} />
+            Yeni dərs
+          </button>
+        </div>
+      )}
+      {!(data?.lessons ?? []).length && (
+        <Card className="p-10 text-center text-sm text-slate-400">
+          Cədvəl boşdur.
+        </Card>
+      )}
+      <div className="grid gap-4 md:grid-cols-2">
+        {(data?.lessons || []).map(
+          (l: {
+            id: number;
+            title: string;
+            track: string;
+            instructor: string;
+            room: string | null;
+            startsAt: Date | string;
+            endsAt: Date | string;
+          }) => (
+            <Card key={l.id} className="p-6">
+              <div className="flex items-start justify-between">
+                <Badge tone="blue">{l.track}</Badge>
+                <CalendarDays className="text-emerald-600" size={20} />
+              </div>
+              <h3 className="mt-5 text-lg font-bold">{l.title}</h3>
+              <p className="mt-2 text-sm text-slate-500">
+                {l.instructor} — {l.room || "Onlayn"}
+              </p>
+              <div className="mt-5 border-t border-slate-100 pt-4 text-sm font-semibold">
+                {formatDateTime(l.startsAt)} →{" "}
+                {formatTime(l.endsAt)}
+              </div>
+              {isStaff && (
+                <div className="mt-4 flex gap-2">
+                  <button
+                    onClick={() =>
+                      setLessonStatus.mutate({ id: l.id, status: "archived" })
+                    }
+                    className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-200"
+                  >
+                    Arxivlə
+                  </button>
+                  <ConfirmButton
+                    onConfirm={() => removeLesson.mutate({ id: l.id })}
+                    className="rounded-lg bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-100"
+                    pending={removeLesson.isPending}
+                  >
+                    Sil
+                  </ConfirmButton>
+                </div>
+              )}
+            </Card>
+          )
+        )}
+      </div>
+      {isStaff && (
+        <Dialog open={creating} onOpenChange={setCreating}>
+          <DialogContent className="max-h-[90vh] overflow-y-auto bg-white sm:max-w-2xl">
+            <DialogHeader>
+              <DialogTitle>Yeni dərs</DialogTitle>
+              <DialogDescription>
+                Dərs cədvələ əlavə olunur və tələbələrə görünür.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="mt-4 grid gap-3 md:grid-cols-2">
+              <input
+                className="field"
+                placeholder="Dərsin adı"
+                aria-label="Dərsin adı"
+                value={lesson.title}
+                onChange={e => setLesson({ ...lesson, title: e.target.value })}
+              />
+              <input
+                className="field"
+                placeholder="Təlimçi"
+                aria-label="Təlimçi"
+                value={lesson.instructor}
+                onChange={e =>
+                  setLesson({ ...lesson, instructor: e.target.value })
+                }
+              />
+              <input
+                className="field"
+                placeholder="İstiqamət"
+                aria-label="İstiqamət"
+                value={lesson.track}
+                onChange={e => setLesson({ ...lesson, track: e.target.value })}
+              />
+              <input
+                className="field"
+                placeholder="Məkan / link"
+                aria-label="Məkan / link"
+                value={lesson.room}
+                onChange={e => setLesson({ ...lesson, room: e.target.value })}
+              />
+              <label className="text-xs font-semibold text-slate-500">
+                Başlama vaxtı
+                <input
+                  className="field mt-1"
+                  type="datetime-local"
+                  value={lesson.startsAt}
+                  onChange={e =>
+                    setLesson({ ...lesson, startsAt: e.target.value })
+                  }
+                />
+              </label>
+              <label className="text-xs font-semibold text-slate-500">
+                Bitmə vaxtı
+                <input
+                  className="field mt-1"
+                  type="datetime-local"
+                  value={lesson.endsAt}
+                  onChange={e =>
+                    setLesson({ ...lesson, endsAt: e.target.value })
+                  }
+                />
+              </label>
+              {isAdmin && (
+                <select
+                  className="field md:col-span-2"
+                  value={lesson.specialtyId ?? ""}
+                  onChange={e =>
+                    setLesson({
+                      ...lesson,
+                      specialtyId: e.target.value
+                        ? Number(e.target.value)
+                        : null,
+                    })
+                  }
+                >
+                  <option value="">Hamıya (ümumi dərs)</option>
+                  {(specialtyList.data ?? []).map(s => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <button
+                className="primary md:col-span-2"
+                onClick={() =>
+                  createLesson.mutate({
+                    ...lesson,
+                    startsAt: localInputToIso(lesson.startsAt),
+                    endsAt: localInputToIso(lesson.endsAt),
+                  })
+                }
+              >
+                <Plus size={16} />
+                Əlavə et
+              </button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
+      {isStaff && (
+        <Card className="mt-6 p-6">
+          <h3 className="font-bold">
+            Arxivdəki dərslər (
+            {
+              ((allLessons.data ?? []) as { status: string }[]).filter(
+                l => l.status === "archived"
+              ).length
+            }
+            )
+          </h3>
+          <div className="mt-4 space-y-3">
+            {(
+              (allLessons.data ?? []) as {
+                id: number;
+                title: string;
+                status: string;
+              }[]
+            )
+              .filter(l => l.status === "archived")
+              .map(l => (
+                <div
+                  key={l.id}
+                  className="flex items-center justify-between rounded-xl bg-slate-50 p-4"
+                >
+                  <p className="font-semibold">{l.title}</p>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() =>
+                        setLessonStatus.mutate({ id: l.id, status: "active" })
+                      }
+                      className="rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700"
+                    >
+                      Bərpa et
+                    </button>
+                    <ConfirmButton
+                      onConfirm={() => removeLesson.mutate({ id: l.id })}
+                      className="rounded-lg bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-600"
+                      pending={removeLesson.isPending}
+                    >
+                      Sil
+                    </ConfirmButton>
+                  </div>
+                </div>
+              ))}
+          </div>
+        </Card>
+      )}
+    </section>
+  );
+}

@@ -1,4 +1,5 @@
-import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
+import { type SQL, and, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { drizzle } from "drizzle-orm/node-postgres";
 import {
   ExamAnswerValue, InsertExam, InsertExamQuestion, InsertLesson, InsertSubmission, InsertTask, InsertUser,
@@ -6,6 +7,14 @@ import {
 } from "../drizzle/schema";
 
 export type AccountStatus = "pending" | "approved" | "rejected";
+
+// İxtisas filtri: ümumi (NULL) qeydlər + istifadəçinin ixtisasları; boş siyahı = heç nə.
+// Diqqət: `= ANY(${ids})` yazmayın — drizzle JS massivini "($1, $2)" siyahısına açır və
+// Postgres "malformed array literal" xətası verir. inArray düzgün "IN ($1, $2)" yaradır.
+export function specialtyScope(column: AnyPgColumn, ids: number[]): SQL {
+  if (ids.length === 0) return sql`1 = 0`;
+  return or(isNull(column), inArray(column, ids))!;
+}
 
 const DEFAULT_LIST_LIMIT = 200;
 
@@ -254,9 +263,7 @@ export async function listTasks(
   const conds = [];
   if (opts.specialtyIds !== undefined) {
     conds.push(
-      opts.specialtyIds.length
-        ? sql`("tasks"."specialtyId" IS NULL OR "tasks"."specialtyId" = ANY(${opts.specialtyIds}))`
-        : sql`1 = 0`
+      specialtyScope(tasks.specialtyId, opts.specialtyIds)
     );
   }
   if (!opts.includeArchived) conds.push(eq(tasks.status, "active"));
@@ -344,9 +351,7 @@ export async function listSubmissions(studentId?: number, limit = DEFAULT_LIST_L
     .leftJoin(tasks, eq(submissions.taskId, tasks.id));
   if (studentId) return base.where(eq(submissions.studentId, studentId)).orderBy(desc(submissions.submittedAt)).limit(limit).offset(offset);
   if (specialtyIds !== undefined) {
-    const cond = specialtyIds.length
-      ? sql`("tasks"."specialtyId" IS NULL OR "tasks"."specialtyId" = ANY(${specialtyIds}))`
-      : sql`1 = 0`;
+    const cond = specialtyScope(tasks.specialtyId, specialtyIds);
     return base.where(cond).orderBy(desc(submissions.submittedAt)).limit(limit).offset(offset);
   }
   return base.orderBy(desc(submissions.submittedAt)).limit(limit).offset(offset);
@@ -365,9 +370,7 @@ export async function listLessons(includeArchived = false, limit = DEFAULT_LIST_
   if (!includeArchived) conds.push(eq(lessons.status, "active"));
   if (specialtyIds !== undefined) {
     conds.push(
-      specialtyIds.length
-        ? sql`("lessons"."specialtyId" IS NULL OR "lessons"."specialtyId" = ANY(${specialtyIds}))`
-        : sql`1 = 0`
+      specialtyScope(lessons.specialtyId, specialtyIds)
     );
   }
   if (conds.length === 0) return db.select().from(lessons).orderBy(lessons.startsAt).limit(limit).offset(offset);
@@ -427,19 +430,15 @@ export async function dashboardStats(
   const db = await getDb();
   if (!db) return { tasks: 0, submissions: 0, lessons: 0, students: 0 };
 
-  const scope = (column: string, ids?: number[]) => {
-    if (ids === undefined) return undefined;
-    if (ids.length === 0) return sql`1 = 0`;
-    return sql`(${sql.raw(column)} IS NULL OR ${sql.raw(column)} = ANY(${ids}))`;
-  };
+  const scope = (column: AnyPgColumn, ids?: number[]) => (ids === undefined ? undefined : specialtyScope(column, ids));
   const combine = (base: ReturnType<typeof eq>, extra?: ReturnType<typeof sql>) =>
     extra === undefined ? base : and(base, extra);
 
   const ids = opts.specialtyIds;
   if (opts.staff || opts.userId === undefined) {
-    const taskCond = combine(eq(tasks.status, "active"), scope('"tasks"."specialtyId"', ids));
-    const subCond = scope('"tasks"."specialtyId"', ids);
-    const lessonCond = combine(eq(lessons.status, "active"), scope('"lessons"."specialtyId"', ids));
+    const taskCond = combine(eq(tasks.status, "active"), scope(tasks.specialtyId, ids));
+    const subCond = scope(tasks.specialtyId, ids);
+    const lessonCond = combine(eq(lessons.status, "active"), scope(lessons.specialtyId, ids));
     const [t, s, l, u] = await Promise.all([
       db.select({ n: sql<number>`count(*)` }).from(tasks).where(taskCond),
       subCond === undefined
@@ -457,7 +456,7 @@ export async function dashboardStats(
   }
   const visibleTasks = opts.prefetched?.tasks ?? (await listTasks({ userId: opts.userId, onlyUnexpired: true, specialtyIds: ids }));
   const ownSubmissions = opts.prefetched?.submissions ?? (await listSubmissions(opts.userId));
-  const lessonCond = combine(eq(lessons.status, "active"), scope('"lessons"."specialtyId"', ids));
+  const lessonCond = combine(eq(lessons.status, "active"), scope(lessons.specialtyId, ids));
   const [l, u] = await Promise.all([
     db.select({ n: sql<number>`count(*)` }).from(lessons).where(lessonCond),
     ids === undefined || ids.length === 0
@@ -484,9 +483,7 @@ export async function listExams(opts: { specialtyIds?: number[]; onlyActive?: bo
   const conds = [];
   if (opts.specialtyIds !== undefined) {
     conds.push(
-      opts.specialtyIds.length
-        ? sql`("exams"."specialtyId" IS NULL OR "exams"."specialtyId" = ANY(${opts.specialtyIds}))`
-        : sql`1 = 0`
+      specialtyScope(exams.specialtyId, opts.specialtyIds)
     );
   }
   if (opts.onlyActive) conds.push(eq(exams.status, "active"));

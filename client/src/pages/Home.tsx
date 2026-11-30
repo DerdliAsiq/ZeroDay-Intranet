@@ -20,6 +20,7 @@ const AdminUsers = lazy(() => import("@/components/AdminUsers"));
 const ExamsStaff = lazy(() => import("@/components/exams/ExamsStaff"));
 const ExamsStudent = lazy(() => import("@/components/exams/ExamsStudent"));
 const CommandPalette = lazy(() => import("@/components/CommandPalette"));
+const SpecialtyGate = lazy(() => import("@/components/SpecialtyGate"));
 
 // URL-dəki ad ↔ tab. Məs. "#/imtahanlar/5".
 const SLUGS: Record<TabId, string> = {
@@ -105,7 +106,7 @@ export default function Home() {
   return (
     <div className="min-h-screen bg-[var(--app-bg)] text-slate-900">
       {open && <div className="theme-fixed fixed inset-0 z-30 bg-slate-950/50 backdrop-blur-sm lg:hidden" onClick={() => setOpen(false)} aria-hidden="true" />}
-      <aside id="main-menu" aria-label="Əsas menyu" className={`theme-fixed fixed inset-y-0 left-0 z-40 w-72 border-r border-slate-200 bg-slate-950 px-5 py-6 text-white transition-transform lg:translate-x-0 ${open ? "translate-x-0" : "-translate-x-full"}`}>
+      <aside id="main-menu" aria-label="Əsas menyu" className={`theme-fixed fixed inset-y-0 left-0 z-40 flex w-72 max-w-[85vw] flex-col overflow-y-auto overscroll-contain border-r border-slate-200 bg-slate-950 px-5 py-6 text-white transition-transform lg:translate-x-0 ${open ? "translate-x-0" : "-translate-x-full"}`}>
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="grid size-10 place-items-center rounded-xl bg-emerald-400 text-slate-950"><ShieldCheck size={21} /></div>
@@ -113,12 +114,12 @@ export default function Home() {
           </div>
           <button className="lg:hidden" onClick={() => setOpen(false)} aria-label="Menyunu bağla"><X /></button>
         </div>
-        <div className="mt-12 rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
+        <div className="mt-8 rounded-2xl border border-slate-800 bg-slate-900/70 p-4 lg:mt-12">
           <p className="text-[10px] font-bold uppercase tracking-[.18em] text-emerald-400">Current member</p>
           <p className="mt-2 font-semibold">{user.name || "Zero Day üzvü"}</p>
           <p className="mt-1 truncate text-xs text-slate-400">{user.email}</p>
         </div>
-        <nav className="mt-8 space-y-2">
+        <nav className="mt-6 space-y-1.5 lg:mt-8 lg:space-y-2">
           {nav.map((n) => (
             <button key={n.id} aria-current={tab === n.id ? "page" : undefined} onClick={() => { setTab(n.id); setOpen(false); }} className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm transition ${tab === n.id ? "bg-emerald-400 font-semibold text-slate-950" : "text-slate-400 hover:bg-slate-900 hover:text-white"}`}>
               <n.icon size={18} />{n.label}
@@ -138,7 +139,7 @@ export default function Home() {
             <KeyRound size={18} />Hesab
           </button>
         </nav>
-        <div className="absolute bottom-6 left-5 right-5">
+        <div className="mt-auto pt-6">
           <button onClick={() => logout()} className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm text-slate-400 hover:bg-slate-900 hover:text-white">
             <LogOut size={17} />Çıxış
           </button>
@@ -146,18 +147,18 @@ export default function Home() {
       </aside>
 
       <div className="lg:pl-72">
-        <header className="sticky top-0 z-20 flex h-20 items-center justify-between border-b border-slate-200 bg-white/85 px-5 backdrop-blur md:px-10">
-          <button className="lg:hidden" onClick={() => setOpen(true)} aria-label="Menyunu aç" aria-expanded={open} aria-controls="main-menu"><Menu /></button>
-          <div>
-            <p className="text-xs font-bold uppercase tracking-[.18em] text-emerald-600">Zero Day / Workspace</p>
-            <h1 className="mt-1 text-xl font-bold">{titles[tab] ?? tab}</h1>
+        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-slate-200 bg-white/85 px-4 backdrop-blur sm:px-5 md:h-20 md:px-10">
+          <button className="-ml-1 grid size-10 shrink-0 place-items-center rounded-lg hover:bg-slate-100 lg:hidden" onClick={() => setOpen(true)} aria-label="Menyunu aç" aria-expanded={open} aria-controls="main-menu"><Menu size={22} /></button>
+          <div className="min-w-0 flex-1">
+            <p className="hidden text-xs font-bold uppercase tracking-[.18em] text-emerald-600 md:block">Zero Day / Workspace</p>
+            <h1 className="truncate text-lg font-bold md:mt-1 md:text-xl">{titles[tab] ?? tab}</h1>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
             <button
               type="button"
               onClick={() => setPaletteOpen(true)}
               aria-label="Axtar (Ctrl+K)"
-              className="flex items-center gap-2 rounded-full border border-slate-200 px-3 py-2 text-sm text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+              className="flex size-10 items-center justify-center gap-2 rounded-full border border-slate-200 text-sm text-slate-500 hover:bg-slate-100 hover:text-slate-900 md:size-auto md:px-3 md:py-2"
             >
               <Search size={16} />
               <span className="hidden md:inline">Axtar</span>
@@ -175,11 +176,11 @@ export default function Home() {
               </button>
             )}
             <span className="hidden text-sm text-slate-500 sm:block">{roleLabel}</span>
-            <div className="grid size-10 place-items-center rounded-full bg-emerald-100 font-bold text-emerald-700">{(user.name || "Z")[0]}</div>
+            <div className="hidden size-10 place-items-center rounded-full bg-emerald-100 font-bold text-emerald-700 sm:grid">{(user.name || "Z")[0]}</div>
           </div>
         </header>
 
-        <main className="mx-auto max-w-7xl space-y-8 p-5 md:p-10">
+        <main className="mx-auto max-w-7xl space-y-6 p-4 sm:p-5 md:space-y-8 md:p-10">
           <Suspense fallback={<Loading />}>
             {tab === "overview" && <Overview {...pageProps} />}
             {tab === "tasks" && <Tasks {...pageProps} />}
@@ -192,6 +193,11 @@ export default function Home() {
             {tab === "account" && <Account />}
           </Suspense>
         </main>
+        {user.role === "student" && (
+          <Suspense fallback={null}>
+            <SpecialtyGate onLogout={() => logout()} />
+          </Suspense>
+        )}
         {paletteOpen && (
           <Suspense fallback={null}>
             <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} {...pageProps} />

@@ -10,7 +10,7 @@ export function Badge({ children, tone = "green" }: { children: React.ReactNode;
     red: "bg-rose-50 text-rose-700",
     slate: "bg-slate-100 text-slate-600",
   }[tone];
-  return <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${cls}`}>{children}</span>;
+  return <span className={`inline-block shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold ${cls}`}>{children}</span>;
 }
 
 // Yüklənmə skeletləri: məzmunun təxmini formasını göstərir, "Yüklənir..." yazısından az sıçrayır.

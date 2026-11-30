@@ -298,7 +298,39 @@ export default function Manage() {
       </div>
 
       <div className="mt-5 overflow-x-auto">
-        <table className="w-full min-w-[560px] text-left text-sm">
+        {/* Telefonda cədvəl əvəzinə kart siyahısı. */}
+        <ul className="space-y-3 md:hidden">
+          {visible.map(s => (
+            <li key={s.id}>
+              <button
+                className="w-full rounded-xl border border-slate-100 bg-slate-50 p-4 text-left hover:bg-slate-100"
+                onClick={() => setOpenId(s.id)}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold">
+                      {s.studentName || <span className="text-slate-400">Ad yoxdur</span>}
+                    </p>
+                    <p className="truncate text-xs text-slate-400">
+                      {s.studentEmail || `#${s.studentId}`}
+                    </p>
+                  </div>
+                  <Badge tone={s.status === "reviewed" ? "green" : "amber"}>
+                    {s.status === "reviewed" ? "Qiymətləndirilib" : "Gözləyir"}
+                  </Badge>
+                </div>
+                <p className="mt-2 line-clamp-2 text-sm">{taskTitle(s.taskId)}</p>
+                <div className="mt-2 flex items-center justify-between gap-3 text-xs text-slate-500">
+                  <span>{formatDateTime(s.submittedAt)}</span>
+                  <span className="font-semibold text-slate-700">
+                    {s.grade !== null ? `${s.grade}/10` : s.status === "reviewed" ? "—" : "Qiymət ver →"}
+                  </span>
+                </div>
+              </button>
+            </li>
+          ))}
+        </ul>
+        <table className="hidden w-full min-w-[560px] text-left text-sm md:table">
           <thead className="border-b border-slate-100 text-xs text-slate-400">
             <tr>
               <th className="pb-3">Tələbə</th>

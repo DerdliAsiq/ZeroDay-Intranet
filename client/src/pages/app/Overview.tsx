@@ -34,7 +34,7 @@ const TONE: Record<Action["tone"], string> = {
 function NextActions({ actions }: { actions: Action[] }) {
   if (!actions.length) return null;
   return (
-    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
       {actions.map(a => (
         <button
           key={a.key}
@@ -70,7 +70,6 @@ type TaskLite = { id: number; title: string; dueAt: Date | string | null };
 export default function Overview({ isStaff, navigate }: PageProps) {
   const dash = trpc.dashboard.useQuery();
   const exams = trpc.exams.list.useQuery();
-  const specialties = trpc.specialties.available.useQuery(undefined, { enabled: !isStaff });
   if (!dash.data) return <DashFallback dash={dash} />;
   const data = dash.data;
   const subs = (data.submissions ?? []) as SubLite[];
@@ -110,17 +109,6 @@ export default function Overview({ isStaff, navigate }: PageProps) {
           ),
       });
   } else {
-    const sp = specialties.data;
-    if (sp && sp.mine.length === 0 && sp.specialties.length > 0)
-      actions.push({
-        key: "specialty",
-        tone: "amber",
-        icon: Users,
-        title: "İxtisasınızı seçin",
-        detail: "İxtisas seçmədən yalnız ümumi tapşırıq və dərsləri görürsünüz.",
-        cta: "İxtisas seç",
-        onClick: () => navigate("account"),
-      });
     const studentExams = exams.data?.role === "student" ? exams.data.exams : [];
     for (const e of studentExams
       .filter(x => x.attempt?.status === "in_progress")
@@ -200,7 +188,7 @@ export default function Overview({ isStaff, navigate }: PageProps) {
         </p>
       </section>
       <NextActions actions={actions} />
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {(
           [
             ["Aktiv tapşırıq", data?.stats.tasks ?? 0, ClipboardCheck],
@@ -221,7 +209,7 @@ export default function Overview({ isStaff, navigate }: PageProps) {
           );
         })}
       </div>
-      <div className="grid gap-6 xl:grid-cols-[1.4fr_1fr]">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.4fr_1fr]">
         <Card className="p-6">
           <div className="flex items-center justify-between">
             <h3 className="font-bold">Son tapşırıqlar</h3>
@@ -244,9 +232,9 @@ export default function Overview({ isStaff, navigate }: PageProps) {
                 }) => (
                   <div
                     key={t.id}
-                    className="flex items-center justify-between rounded-xl bg-slate-50 p-4"
+                    className="flex items-start justify-between gap-3 rounded-xl bg-slate-50 p-4"
                   >
-                    <div>
+                    <div className="min-w-0">
                       <p className="font-semibold">{t.title}</p>
                       <p className="mt-1 text-xs text-slate-500">
                         {t.assigneeIds?.length ? "Xüsusi" : "Hamıya"} —{" "}

@@ -131,7 +131,7 @@ export default function AdminUsers() {
   });
 
   return (
-    <div className="grid gap-6">
+    <div className="grid grid-cols-1 gap-6">
       <div className="rounded-2xl border border-slate-200 bg-white p-6">
         <h3 className="font-bold">İxtisaslar</h3>
         <div className="mt-4 flex gap-2">
@@ -182,7 +182,7 @@ export default function AdminUsers() {
       <div className="rounded-2xl border border-slate-200 bg-white p-6">
         <h3 className="font-bold">Təsdiq gözləyən hesablar ({pending.data?.length ?? 0})</h3>
         <div className="mt-4 overflow-x-auto">
-          <table className="w-full text-left text-sm">
+          <table className="stack-table w-full text-left text-sm">
             <thead className="border-b border-slate-100 text-xs text-slate-400">
               <tr><th className="pb-3">Ad və soyad</th><th className="pb-3">İstifadəçi adı</th><th className="pb-3">Email</th><th className="pb-3">Əməliyyat</th></tr>
             </thead>
@@ -190,8 +190,8 @@ export default function AdminUsers() {
               {((pending.data ?? []) as { id: number; name: string | null; username: string | null; email: string | null }[]).map((u) => (
                 <tr key={u.id} className="border-b border-slate-50">
                   <td className="py-3 font-semibold">{u.name}</td>
-                  <td className="py-3 text-slate-500">{u.username || "—"}</td>
-                  <td className="py-3 text-slate-500">{u.email || "—"}</td>
+                  <td data-label="İstifadəçi adı" className="py-3 text-slate-500">{u.username || "—"}</td>
+                  <td data-label="Email" className="py-3 text-slate-500">{u.email || "—"}</td>
                   <td className="py-3">
                     <div className="flex gap-2">
                       <button
@@ -224,7 +224,7 @@ export default function AdminUsers() {
 
       <div className="rounded-2xl border border-slate-200 bg-white p-6">
         <h3 className="font-bold">Yeni istifadəçi</h3>
-        <div className="mt-4 grid gap-3 md:grid-cols-2">
+        <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
           <input className="field" placeholder="Ad və soyad" aria-label="Ad və soyad" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           <input className="field" placeholder="İstifadəçi adı (istəyə bağlı)" aria-label="İstifadəçi adı (istəyə bağlı)" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} />
           <input className="field" placeholder="Email (istəyə bağlı)" aria-label="Email (istəyə bağlı)" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
@@ -247,7 +247,7 @@ export default function AdminUsers() {
       <div className="rounded-2xl border border-slate-200 bg-white p-6">
         <h3 className="font-bold">İstifadəçilər ({users.data?.length ?? 0})</h3>
         <div className="mt-4 overflow-x-auto">
-          <table className="w-full text-left text-sm">
+          <table className="stack-table w-full text-left text-sm">
             <thead className="border-b border-slate-100 text-xs text-slate-400">
               <tr>
                 <th className="pb-3">Ad</th>
@@ -262,9 +262,9 @@ export default function AdminUsers() {
               {((users.data ?? []) as { id: number; name: string | null; username: string | null; email: string | null; role: string; status: string; specialtyIds: number[] }[]).map((u) => (
                 <tr key={u.id} className="border-b border-slate-50">
                   <td className="py-3 font-semibold">{u.name}</td>
-                  <td className="py-3 text-slate-500">{u.username || "—"}</td>
-                  <td className="py-3 text-slate-500">{u.email}</td>
-                  <td className="py-3">
+                  <td data-label="İstifadəçi adı" className="py-3 text-slate-500">{u.username || "—"}</td>
+                  <td data-label="Email" className="py-3 text-slate-500">{u.email || "—"}</td>
+                  <td data-label="Rol" className="py-3">
                     <select
                       className="field w-32 !py-1.5 !text-xs"
                       value={u.role}
@@ -275,7 +275,7 @@ export default function AdminUsers() {
                       <option value="admin">Administrator</option>
                     </select>
                   </td>
-                  <td className="py-3">
+                  <td data-label="İxtisaslar" className="py-3">
                     {u.role === "admin" ? (
                       <span className="text-xs text-slate-400">Hamısı</span>
                     ) : (

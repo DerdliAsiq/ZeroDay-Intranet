@@ -80,7 +80,7 @@ export default function Schedule({ isStaff, isAdmin }: PageProps) {
           Cədvəl boşdur.
         </Card>
       )}
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {(data?.lessons || []).map(
           (l: {
             id: number;
@@ -136,7 +136,7 @@ export default function Schedule({ isStaff, isAdmin }: PageProps) {
                 Dərs cədvələ əlavə olunur və tələbələrə görünür.
               </DialogDescription>
             </DialogHeader>
-            <div className="mt-4 grid gap-3 md:grid-cols-2">
+            <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
               <input
                 className="field"
                 placeholder="Dərsin adı"

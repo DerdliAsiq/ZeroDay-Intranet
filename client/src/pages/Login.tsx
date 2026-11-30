@@ -47,7 +47,7 @@ export default function Login() {
             </div>
           ) : (
             <form
-              className="mt-6 grid gap-3"
+              className="mt-6 grid grid-cols-1 gap-3"
               onSubmit={(e) => {
                 e.preventDefault();
                 if (mode === "login") {

@@ -59,7 +59,7 @@ function ExamForm({
   const specialties = trpc.specialties.list.useQuery(undefined, { enabled: isAdmin });
   const set = <K extends keyof Form>(k: K, v: Form[K]) => onChange({ ...value, [k]: v });
   return (
-    <div className="grid gap-3 md:grid-cols-2">
+    <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
       <input className="field md:col-span-2" placeholder="İmtahanın adı" value={value.title} onChange={(e) => set("title", e.target.value)} />
       <textarea className="field min-h-20 md:col-span-2" placeholder="Təsvir (istəyə bağlı)" value={value.description} onChange={(e) => set("description", e.target.value)} />
       <label className="text-xs font-semibold text-slate-500">Müddət (dəqiqə)
@@ -117,7 +117,7 @@ function QuestionList({ questions }: { questions: { type: string; text: string; 
             <b className="text-slate-900">{i + 1}.</b><Badge tone="blue">{TYPE_LABEL[q.type] ?? q.type}</Badge><span>{q.points ?? 1} bal</span>
           </div>
           <p className="mt-2 whitespace-pre-wrap text-sm font-semibold">{q.text}</p>
-          <ul className="mt-2 grid gap-1 text-sm">
+          <ul className="mt-2 grid grid-cols-1 gap-1 text-sm">
             {(q.type === "true_false" ? ["Doğru", "Yanlış"] : q.options).map((o, j) => (
               <li key={j} className={q.correct.includes(j) ? "font-semibold text-emerald-700" : "text-slate-600"}>
                 {q.type === "true_false" ? "" : `${LETTERS[j]}) `}{o}{q.correct.includes(j) ? " ✓" : ""}
@@ -252,7 +252,7 @@ function ResultsSection({ examId, detail, onChanged }: { examId: number; detail:
       ) : (
         <>
           {s && (
-            <div className="mt-5 grid gap-3 sm:grid-cols-3 xl:grid-cols-6">
+            <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
               {([
                 ["Cəhd", `${s.attempts}`],
                 ["Davam edir", `${s.inProgress}`],
@@ -269,7 +269,7 @@ function ResultsSection({ examId, detail, onChanged }: { examId: number; detail:
             <p className="mt-2 text-xs text-slate-500">Ən yüksək: {s.highestPercent}% · Ən aşağı: {s.lowestPercent}%</p>
           )}
           <div className="mt-5 overflow-x-auto">
-            <table className="w-full min-w-[640px] text-left text-sm">
+            <table className="stack-table w-full min-w-[640px] text-left text-sm">
               <thead className="text-xs uppercase text-slate-400">
                 <tr><th className="pb-3">Tələbə</th><th className="pb-3">Vəziyyət</th><th className="pb-3">Bal</th><th className="pb-3">Faiz</th><th className="pb-3">Nəticə</th><th className="pb-3">Təhvil</th><th className="pb-3">IP</th></tr>
               </thead>
@@ -277,12 +277,12 @@ function ResultsSection({ examId, detail, onChanged }: { examId: number; detail:
                 {(results.data?.attempts ?? []).map((a) => (
                   <tr key={a.id} className="border-t border-slate-100">
                     <td className="py-3 font-semibold">{a.studentName ?? a.studentUsername ?? `#${a.studentId}`}</td>
-                    <td>{a.status === "finished" ? <Badge tone="slate">Bitib</Badge> : <Badge tone="blue">Davam edir</Badge>}</td>
-                    <td>{a.result ? `${a.result.score}/${a.result.maxScore}` : "—"}</td>
-                    <td>{a.result ? `${a.result.percent}%` : "—"}</td>
-                    <td>{a.result ? (a.result.passed ? <Badge tone="green">Keçdi ✅</Badge> : <Badge tone="red">Kəsildi ❌</Badge>) : "—"}</td>
-                    <td className="text-xs text-slate-500">{formatDateTime(a.submittedAt)}</td>
-                    <td className="font-mono text-xs text-slate-400">{a.ip ?? "—"}</td>
+                    <td data-label="Vəziyyət">{a.status === "finished" ? <Badge tone="slate">Bitib</Badge> : <Badge tone="blue">Davam edir</Badge>}</td>
+                    <td data-label="Bal">{a.result ? `${a.result.score}/${a.result.maxScore}` : "—"}</td>
+                    <td data-label="Faiz">{a.result ? `${a.result.percent}%` : "—"}</td>
+                    <td data-label="Nəticə">{a.result ? (a.result.passed ? <Badge tone="green">Keçdi ✅</Badge> : <Badge tone="red">Kəsildi ❌</Badge>) : "—"}</td>
+                    <td data-label="Təhvil" className="text-xs text-slate-500">{formatDateTime(a.submittedAt)}</td>
+                    <td data-label="IP" className="font-mono text-xs text-slate-400">{a.ip ?? "—"}</td>
                   </tr>
                 ))}
               </tbody>

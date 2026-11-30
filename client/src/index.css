@@ -66,6 +66,16 @@ button { cursor: pointer; }
 .primary:hover:not(:disabled) { background:#10b981; color:#022c22; }
 ::selection { background:#a7f3d0; color:#064e3b; }
 
+/* Telefonda cədvəli kart siyahısına çevirir: hər sətir bir kart, sütun adı td-nin data-label-indən. */
+@media (max-width: 767.98px) {
+  .stack-table { min-width: 0 !important; }
+  .stack-table thead { display: none; }
+  .stack-table, .stack-table tbody, .stack-table tr, .stack-table td { display: block; width: 100%; }
+  .stack-table tr { margin-bottom: 12px; border: 1px solid var(--color-slate-100) !important; border-radius: 12px; background: var(--color-slate-50); padding: 12px 14px; }
+  .stack-table td { padding: 4px 0 !important; overflow-wrap: anywhere; }
+  .stack-table td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 2px; font-size: 11px; font-weight: 600; color: var(--color-slate-400); }
+}
+
 /* Klaviatura ilə gəzəndə fokus görünsün (siçan kliki üçün görünmür). */
 :where(button, a, select, summary, [role="button"], input[type="checkbox"], input[type="radio"]):focus-visible {
   outline: 2px solid #10b981;

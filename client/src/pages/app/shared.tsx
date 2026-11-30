@@ -62,7 +62,7 @@ export function DashFallback({
 }) {
   if (dash.isPending) {
     return (
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" role="status" aria-label="Yüklənir">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" role="status" aria-label="Yüklənir">
         {[0, 1, 2, 3].map(i => (
           <Card key={i} className="p-5">
             <div className="h-4 w-24 animate-pulse rounded bg-slate-100" />

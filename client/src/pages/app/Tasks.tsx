@@ -141,7 +141,7 @@ export default function Tasks({ isStaff, isAdmin }: PageProps) {
   for (const t of (allTasks.data ?? []) as { id: number; title: string }[])
     taskTitles[t.id] = t.title;
   return (
-    <section className="grid gap-5">
+    <section className="grid grid-cols-1 gap-5">
       {isStaff && (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-slate-500">
@@ -366,7 +366,7 @@ export default function Tasks({ isStaff, isAdmin }: PageProps) {
                 Tələbələr tapşırığı dərhal görəcək.
               </DialogDescription>
             </DialogHeader>
-            <div className="mt-4 grid gap-3 md:grid-cols-2">
+            <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
               <label className="text-xs font-semibold text-slate-500">
                 Tapşırıq adı
                 <input

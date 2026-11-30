@@ -175,7 +175,7 @@ function ExamRunner({ examId, onExit }: { examId: number; onExit: () => void }) 
               </span>
             </div>
             <p className="mt-3 whitespace-pre-wrap font-semibold">{q.text}</p>
-            <div className="mt-4 grid gap-2">
+            <div className="mt-4 grid grid-cols-1 gap-2">
               {q.options.map((o, j) => {
                 const selected = chosen.includes(o.index);
                 return (
@@ -231,7 +231,7 @@ export default function ExamsStudent({
   if (exams.length === 0) return <Card className="p-10 text-center text-sm text-slate-400">Hələ imtahan yoxdur.</Card>;
 
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       {exams.map((e) => {
         const a = e.attempt;
         const now = Date.now();

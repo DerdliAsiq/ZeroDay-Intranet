@@ -70,6 +70,7 @@ type TaskLite = { id: number; title: string; dueAt: Date | string | null };
 export default function Overview({ isStaff, navigate }: PageProps) {
   const dash = trpc.dashboard.useQuery();
   const exams = trpc.exams.list.useQuery();
+  const specialties = trpc.specialties.available.useQuery(undefined, { enabled: !isStaff });
   if (!dash.data) return <DashFallback dash={dash} />;
   const data = dash.data;
   const subs = (data.submissions ?? []) as SubLite[];
@@ -109,6 +110,17 @@ export default function Overview({ isStaff, navigate }: PageProps) {
           ),
       });
   } else {
+    const sp = specialties.data;
+    if (sp && sp.mine.length === 0 && sp.specialties.length > 0)
+      actions.push({
+        key: "specialty",
+        tone: "amber",
+        icon: Users,
+        title: "İxtisasınızı seçin",
+        detail: "İxtisas seçmədən yalnız ümumi tapşırıq və dərsləri görürsünüz.",
+        cta: "İxtisas seç",
+        onClick: () => navigate("account"),
+      });
     const studentExams = exams.data?.role === "student" ? exams.data.exams : [];
     for (const e of studentExams
       .filter(x => x.attempt?.status === "in_progress")

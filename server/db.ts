@@ -58,6 +58,28 @@ export async function deleteSpecialty(id: number) {
   return db.delete(specialties).where(eq(specialties.id, id));
 }
 
+export type JoinSpecialtyResult = "added" | "exists" | "limit" | "not_found";
+
+// Tələbənin özünün ixtisasa qoşulması: yalnız əlavə edir, heç vaxt silmir.
+// İstifadəçi sətri kilidlənir ki, paralel sorğular limiti keçə bilməsin.
+export async function addUserSpecialty(userId: number, specialtyId: number, max: number): Promise<JoinSpecialtyResult> {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  return db.transaction(async (tx) => {
+    await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for("update");
+    const exists = await tx.select({ id: specialties.id }).from(specialties).where(eq(specialties.id, specialtyId)).limit(1);
+    if (!exists.length) return "not_found";
+    const current = await tx
+      .select({ specialtyId: userSpecialties.specialtyId })
+      .from(userSpecialties)
+      .where(eq(userSpecialties.userId, userId));
+    if (current.some((r) => r.specialtyId === specialtyId)) return "exists";
+    if (current.length >= max) return "limit";
+    await tx.insert(userSpecialties).values({ userId, specialtyId }).onConflictDoNothing();
+    return "added";
+  });
+}
+
 export async function getUserSpecialtyIds(userId: number): Promise<number[]> {
   const db = await getDb();
   if (!db) return [];

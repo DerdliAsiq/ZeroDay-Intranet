@@ -1,4 +1,4 @@
-import { COOKIE_NAME, MAX_UPLOAD_BYTES, MAX_UPLOAD_MB, SESSION_MS } from "@shared/const";
+import { COOKIE_NAME, MAX_STUDENT_SPECIALTIES, MAX_UPLOAD_BYTES, MAX_UPLOAD_MB, SESSION_MS } from "@shared/const";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { hashPassword, signSession, verifyPassword } from "./_core/auth";
@@ -9,6 +9,7 @@ import { adminProcedure, mentorProcedure, protectedProcedure, publicProcedure, r
 import { examRouter } from "./examRouter";
 import { assertTaskScope, isStaff, scopeFor } from "./scope";
 import {
+  addUserSpecialty,
   countPendingSubmissionsByTask,
   countSpecialtyUsage,
   createLesson,
@@ -246,6 +247,30 @@ export const appRouter = router({
   }),
   specialties: router({
     list: adminProcedure.query(() => listSpecialties()),
+    // Tələbənin seçim ekranı üçün: yalnız id və ad, öz ixtisasları və limit.
+    available: protectedProcedure.query(async ({ ctx }) => {
+      const [all, mine] = await Promise.all([listSpecialties(), getUserSpecialtyIds(ctx.user.id)]);
+      return {
+        specialties: all.map((s) => ({ id: s.id, name: s.name })),
+        mine,
+        max: MAX_STUDENT_SPECIALTIES,
+        canJoin: ctx.user.role === "student" && mine.length < MAX_STUDENT_SPECIALTIES,
+      };
+    }),
+    // Tələbə ixtisasa özü qoşulur; çıxış endpoint-i qəsdən yoxdur — silməni yalnız admin edir.
+    join: protectedProcedure
+      .input(z.object({ specialtyId: z.number().int().positive() }))
+      .mutation(async ({ ctx, input }) => {
+        if (ctx.user.role !== "student") {
+          throw new TRPCError({ code: "FORBIDDEN", message: "İxtisası yalnız tələbələr özü seçə bilər" });
+        }
+        const result = await addUserSpecialty(ctx.user.id, input.specialtyId, MAX_STUDENT_SPECIALTIES);
+        if (result === "not_found") throw new TRPCError({ code: "NOT_FOUND", message: "İxtisas tapılmadı" });
+        if (result === "limit") {
+          throw new TRPCError({ code: "BAD_REQUEST", message: `Ən çox ${MAX_STUDENT_SPECIALTIES} ixtisas seçə bilərsiniz` });
+        }
+        return { success: true, alreadyJoined: result === "exists" } as const;
+      }),
     assignments: adminProcedure.query(() => listAllUserSpecialties()),
     create: adminProcedure
       .input(z.object({ name: z.string().min(1).max(120) }))

@@ -17,9 +17,17 @@ const AUTH_PATHS = new Set(["auth.login", "auth.register"]);
 const trpcClient = trpc.createClient({
   links: [
     splitLink({
-      condition: (op) => AUTH_PATHS.has(op.path),
-      true: httpLink({ url: "/api/trpc", transformer: superjson, fetch: fetchWithCredentials }),
-      false: httpBatchLink({ url: "/api/trpc", transformer: superjson, fetch: fetchWithCredentials }),
+      condition: op => AUTH_PATHS.has(op.path),
+      true: httpLink({
+        url: "/api/trpc",
+        transformer: superjson,
+        fetch: fetchWithCredentials,
+      }),
+      false: httpBatchLink({
+        url: "/api/trpc",
+        transformer: superjson,
+        fetch: fetchWithCredentials,
+      }),
     }),
   ],
 });

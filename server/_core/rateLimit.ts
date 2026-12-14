@@ -16,7 +16,11 @@ export function procedureNames(path: string): string[] {
   } catch {
     // Bozuk encoding: tRPC de bu isteği reddeder; ham haliyle devam.
   }
-  return decoded.replace(/^\/+/, "").split(",").map((p) => p.trim()).filter(Boolean);
+  return decoded
+    .replace(/^\/+/, "")
+    .split(",")
+    .map(p => p.trim())
+    .filter(Boolean);
 }
 
 function callsProcedure(req: Request, name: string): boolean {
@@ -27,33 +31,49 @@ export function requestIdentifier(body: unknown): string {
   if (!body || typeof body !== "object") return "";
   const b = body as Record<string, unknown>;
   // batch: {"0":{"json":{...}}}, tekil httpLink: {"json":{...}}, düz: {...}
-  const first = b["0"] && typeof b["0"] === "object" ? (b["0"] as Record<string, unknown>) : b;
-  const json = first.json && typeof first.json === "object" ? (first.json as Record<string, unknown>) : first;
+  const first =
+    b["0"] && typeof b["0"] === "object"
+      ? (b["0"] as Record<string, unknown>)
+      : b;
+  const json =
+    first.json && typeof first.json === "object"
+      ? (first.json as Record<string, unknown>)
+      : first;
   const value = json.identifier ?? json.email;
   return typeof value === "string" ? value.toLowerCase().trim() : "";
 }
 
 // Batch isteğinde login/register yasak: tek HTTP isteğine çok sayıda deneme sığdırılıp
 // rate-limit'in aşılmasını engeller (limiter HTTP isteği başına sayar).
-export function rejectBatchedAuth(req: Request, res: Response, next: NextFunction) {
+export function rejectBatchedAuth(
+  req: Request,
+  res: Response,
+  next: NextFunction
+) {
   // tRPC batch'teki çağrı sayısını path'ten alır ("a,b,c"); tek prosedürlü batch zararsızdır.
   const names = procedureNames(req.path);
-  if (names.length > 1 && names.some((n) => AUTH_PROCEDURES.has(n))) {
-    res.status(400).json({ error: "Giriş/qeydiyyat sorğusu toplu (batch) göndərilə bilməz." });
+  if (names.length > 1 && names.some(n => AUTH_PROCEDURES.has(n))) {
+    res
+      .status(400)
+      .json({
+        error: "Giriş/qeydiyyat sorğusu toplu (batch) göndərilə bilməz.",
+      });
     return;
   }
   next();
 }
 
-const message = { error: "Həddindən çox cəhd edildi. 10 dəqiqə sonra yenidən cəhd edin." };
+const message = {
+  error: "Həddindən çox cəhd edildi. 10 dəqiqə sonra yenidən cəhd edin.",
+};
 
 export const loginLimiter = rateLimit({
   windowMs: 10 * 60 * 1000,
   limit: 10,
   standardHeaders: "draft-8",
   legacyHeaders: false,
-  keyGenerator: (req) => `${clientIp(req)}|${requestIdentifier(req.body)}`,
-  skip: (req) => !callsProcedure(req, "auth.login"),
+  keyGenerator: req => `${clientIp(req)}|${requestIdentifier(req.body)}`,
+  skip: req => !callsProcedure(req, "auth.login"),
   message,
 });
 
@@ -63,8 +83,8 @@ export const loginIpLimiter = rateLimit({
   limit: 30,
   standardHeaders: "draft-8",
   legacyHeaders: false,
-  keyGenerator: (req) => clientIp(req),
-  skip: (req) => !callsProcedure(req, "auth.login"),
+  keyGenerator: req => clientIp(req),
+  skip: req => !callsProcedure(req, "auth.login"),
   message,
 });
 
@@ -73,8 +93,8 @@ export const registrationLimiter = rateLimit({
   limit: 5,
   standardHeaders: "draft-8",
   legacyHeaders: false,
-  keyGenerator: (req) => `${clientIp(req)}|${requestIdentifier(req.body)}`,
-  skip: (req) => !callsProcedure(req, "auth.register"),
+  keyGenerator: req => `${clientIp(req)}|${requestIdentifier(req.body)}`,
+  skip: req => !callsProcedure(req, "auth.register"),
   message,
 });
 
@@ -84,8 +104,8 @@ export const registrationIpLimiter = rateLimit({
   limit: 10,
   standardHeaders: "draft-8",
   legacyHeaders: false,
-  keyGenerator: (req) => clientIp(req),
-  skip: (req) => !callsProcedure(req, "auth.register"),
+  keyGenerator: req => clientIp(req),
+  skip: req => !callsProcedure(req, "auth.register"),
   message,
 });
 
@@ -96,7 +116,7 @@ export const examStartIpLimiter = rateLimit({
   limit: 300,
   standardHeaders: "draft-8",
   legacyHeaders: false,
-  keyGenerator: (req) => clientIp(req),
-  skip: (req) => !callsProcedure(req, "exams.start"),
+  keyGenerator: req => clientIp(req),
+  skip: req => !callsProcedure(req, "exams.start"),
   message,
 });

@@ -25,6 +25,7 @@ const trpcClient = trpc.createClient({
       }),
       false: httpBatchLink({
         url: "/api/trpc",
+        maxItems: 20,
         transformer: superjson,
         fetch: fetchWithCredentials,
       }),

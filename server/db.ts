@@ -30,6 +30,7 @@ import {
   userSpecialties,
   users,
 } from "../drizzle/schema";
+import { withTls } from "./pgUrl";
 
 export type AccountStatus = "pending" | "approved" | "rejected";
 
@@ -64,7 +65,7 @@ let _db: ReturnType<typeof drizzle> | null = null;
 export async function getDb() {
   if (!_db && process.env.DATABASE_URL) {
     try {
-      _db = drizzle(process.env.DATABASE_URL);
+      _db = drizzle(withTls(process.env.DATABASE_URL));
     } catch {
       _db = null;
     }
@@ -317,13 +318,12 @@ export async function listStudents(specialtyIds?: number[]) {
     .select({ id: users.id, name: users.name, email: users.email })
     .from(users)
     .leftJoin(userSpecialties, eq(userSpecialties.userId, users.id));
+  // Yalnız təsdiqlənmiş tələbələr: gözləyən və rədd edilmiş hesaba tapşırıq verilməsin.
+  const student = and(eq(users.role, "student"), eq(users.status, "approved"));
   const where =
     specialtyIds === undefined
-      ? eq(users.role, "student")
-      : and(
-          eq(users.role, "student"),
-          inArray(userSpecialties.specialtyId, specialtyIds)
-        );
+      ? student
+      : and(student, inArray(userSpecialties.specialtyId, specialtyIds));
   return base
     .where(where)
     .orderBy(users.name)
@@ -470,8 +470,23 @@ export async function deleteTaskWithSubmissions(taskId: number) {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
   return db.transaction(async tx => {
+    // Tapşırıq sətri kilidlənir: bu arada yeni təhvil yazıla bilmir (FK yoxlaması gözləyir),
+    // sonra qiymətləndirilməmiş təhvil yenidən sayılır.
+    await tx
+      .select({ id: tasks.id })
+      .from(tasks)
+      .where(eq(tasks.id, taskId))
+      .for("update");
+    const [pending] = await tx
+      .select({ n: sql<number>`count(*)` })
+      .from(submissions)
+      .where(
+        and(eq(submissions.taskId, taskId), ne(submissions.status, "reviewed"))
+      );
+    if (Number(pending?.n ?? 0) > 0) return false;
     await tx.delete(submissions).where(eq(submissions.taskId, taskId));
     await tx.delete(tasks).where(eq(tasks.id, taskId));
+    return true;
   });
 }
 
@@ -628,6 +643,21 @@ export async function updateSubmission(
     .where(eq(submissions.id, id));
 }
 
+// Təsdiqlənmiş tələbə sayı. undefined = hamısı, [] = heç kim. Bir neçə ixtisaslı tələbə bir dəfə sayılır.
+export async function countStudents(ids?: number[]) {
+  const db = await getDb();
+  if (!db) return [{ n: 0 }];
+  const student = and(eq(users.role, "student"), eq(users.status, "approved"));
+  const q = db
+    .select({ n: sql<number>`count(distinct ${users.id})` })
+    .from(users);
+  if (ids === undefined) return q.where(student);
+  if (ids.length === 0) return [{ n: 0 }];
+  return q
+    .innerJoin(userSpecialties, eq(userSpecialties.userId, users.id))
+    .where(and(student, inArray(userSpecialties.specialtyId, ids)));
+}
+
 export async function dashboardStats(
   opts: {
     userId?: number;
@@ -677,26 +707,7 @@ export async function dashboardStats(
         .select({ n: sql<number>`count(*)` })
         .from(lessons)
         .where(lessonCond),
-      ids === undefined
-        ? db
-            .select({ n: sql<number>`count(*)` })
-            .from(users)
-            .where(eq(users.role, "student"))
-        : ids.length === 0
-          ? db
-              .select({ n: sql<number>`count(*)` })
-              .from(users)
-              .where(sql`1 = 0`)
-          : db
-              .select({ n: sql<number>`count(*)` })
-              .from(users)
-              .leftJoin(userSpecialties, eq(userSpecialties.userId, users.id))
-              .where(
-                and(
-                  eq(users.role, "student"),
-                  inArray(userSpecialties.specialtyId, ids)
-                )
-              ),
+      countStudents(ids),
     ]);
     return {
       tasks: Number(t[0]?.n ?? 0),
@@ -723,21 +734,7 @@ export async function dashboardStats(
       .select({ n: sql<number>`count(*)` })
       .from(lessons)
       .where(lessonCond),
-    ids === undefined || ids.length === 0
-      ? db
-          .select({ n: sql<number>`count(*)` })
-          .from(users)
-          .where(eq(users.role, "student"))
-      : db
-          .select({ n: sql<number>`count(*)` })
-          .from(users)
-          .leftJoin(userSpecialties, eq(userSpecialties.userId, users.id))
-          .where(
-            and(
-              eq(users.role, "student"),
-              inArray(userSpecialties.specialtyId, ids)
-            )
-          ),
+    countStudents(ids?.length ? ids : undefined),
   ]);
   return {
     tasks: visibleTasks.length,
@@ -756,15 +753,13 @@ export async function ensureAdmin(
   if (!db) return;
   const existing = await getUserByEmail(email);
   if (existing) return;
-  await db
-    .insert(users)
-    .values({
-      email: email.toLowerCase().trim(),
-      passwordHash,
-      name,
-      role: "admin",
-      loginMethod: "email",
-    });
+  await db.insert(users).values({
+    email: email.toLowerCase().trim(),
+    passwordHash,
+    name,
+    role: "admin",
+    loginMethod: "email",
+  });
 }
 
 // ---------- İmtahanlar ----------

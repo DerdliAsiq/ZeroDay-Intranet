@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { procedureNames, requestIdentifier } from "./_core/rateLimit";
 
 // Her testte limiter state'i sıfır olsun diye modülü taze import et.
-async function startApp() {
+async function startApp(status = 401) {
   const { vi } = await import("vitest");
   vi.resetModules();
   const rl = await import("./_core/rateLimit");
@@ -16,7 +16,7 @@ async function startApp() {
     rl.loginIpLimiter,
     rl.loginLimiter
   );
-  app.use("/api/trpc", (_req, res) => res.json({ ok: true }));
+  app.use("/api/trpc", (_req, res) => res.status(status).json({}));
   const server = app.listen(0);
   const { port } = server.address() as AddressInfo;
   return { server, url: `http://127.0.0.1:${port}/api/trpc` };
@@ -63,7 +63,7 @@ describe("auth rate limit", () => {
     );
     expect(encoded.status).toBe(400);
     const ok = await post(`${app.url}/auth.me,tasks.list?batch=1`, {});
-    expect(ok.status).toBe(200);
+    expect(ok.status).toBe(401);
   });
 
   it("rejects exams.start packed into a multi-procedure batch", async () => {
@@ -75,7 +75,7 @@ describe("auth rate limit", () => {
     expect(
       (await post(`${app.url}/exams.list,exams.start?batch=1`, {})).status
     ).toBe(400);
-    expect((await post(`${app.url}/exams.start`, {})).status).toBe(200);
+    expect((await post(`${app.url}/exams.start`, {})).status).toBe(401);
   });
 
   it("limits per identifier after 10 attempts", async () => {
@@ -88,7 +88,7 @@ describe("auth rate limit", () => {
             json: { identifier: "ali", password: "x" },
           })
         ).status
-      ).toBe(200);
+      ).toBe(401);
     }
     expect(
       (
@@ -117,7 +117,7 @@ describe("auth rate limit", () => {
             json: { identifier: `u${i}`, password: "x" },
           })
         ).status
-      ).toBe(200);
+      ).toBe(401);
     }
     expect(
       (
@@ -126,5 +126,16 @@ describe("auth rate limit", () => {
         })
       ).status
     ).toBe(429);
+  });
+
+  it("does not count successful logins against the shared IP limit", async () => {
+    const app = await startApp(200);
+    close = () => app.server.close();
+    for (let i = 0; i < 40; i++) {
+      const res = await post(`${app.url}/auth.login`, {
+        json: { identifier: `u${i}`, password: "x" },
+      });
+      expect(res.status).toBe(200);
+    }
   });
 });

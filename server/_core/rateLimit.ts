@@ -75,9 +75,11 @@ export const loginLimiter = rateLimit({
 });
 
 // IP bazlı üst sınır: her denemede farklı identifier yazarak limiter'ı aşmayı engelle.
+// Uğurlu girişlər sayılmır: sinif eyni IP arxasından birlikdə daxil ola bilsin.
 export const loginIpLimiter = rateLimit({
   windowMs: 10 * 60 * 1000,
   limit: 30,
+  skipSuccessfulRequests: true,
   standardHeaders: "draft-8",
   legacyHeaders: false,
   keyGenerator: req => clientIp(req),
@@ -98,7 +100,8 @@ export const registrationLimiter = rateLimit({
 // IP bazlı üst sınır: farklı username'lerle limiter'ı aşarak pending hesap spam'ini engelle.
 export const registrationIpLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
-  limit: 10,
+  // Bir sinif (~30 nəfər) eyni IP-dən qeydiyyatdan keçə bilsin.
+  limit: 60,
   standardHeaders: "draft-8",
   legacyHeaders: false,
   keyGenerator: req => clientIp(req),

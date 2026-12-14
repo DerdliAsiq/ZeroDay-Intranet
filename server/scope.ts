@@ -31,11 +31,6 @@ export async function assertSpecialtyScope(
   }
 }
 
-export const assertTaskScope = (
-  user: { id: number; role: string },
-  taskSpecialtyId: number | null
-) => assertSpecialtyScope(user, taskSpecialtyId);
-
 // Yaradılan obyektin ixtisası: admin istədiyini (null = ümumi) seçir, mentor öz ixtisasına bağlanır.
 export async function resolveCreateSpecialty(
   user: { id: number; role: string },

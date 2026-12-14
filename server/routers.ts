@@ -19,7 +19,13 @@ import {
   router,
 } from "./_core/trpc";
 import { examRouter } from "./examRouter";
-import { assertCanModify, canSeeStudentWork, isStaff, scopeFor } from "./scope";
+import {
+  assertCanModify,
+  canSeeStudentWork,
+  isStaff,
+  resolveCreateSpecialty,
+  scopeFor,
+} from "./scope";
 import {
   addUserSpecialty,
   bumpSessionVersion,
@@ -474,6 +480,17 @@ export const appRouter = router({
             message: "Öz rolunuzu dəyişə bilməzsiniz",
           });
         await requireUser(input.id);
+        // Mentorun bir ixtisası olur; hansının qalacağını admin özü seçsin (sildikdə məlumat itməsin).
+        if (
+          input.role === "mentor" &&
+          (await getUserSpecialtyIds(input.id)).length > 1
+        ) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message:
+              "Mentorun bir ixtisası olur — əvvəlcə artıq ixtisasları çıxarın",
+          });
+        }
         await setUserRole(input.id, input.role);
         return { success: true } as const;
       }),
@@ -629,16 +646,14 @@ export const appRouter = router({
             offset: input?.offset,
           });
     }),
-    listAll: mentorProcedure
-      .input(pageInput)
-      .query(async ({ ctx, input }) =>
-        listTasks({
-          includeArchived: true,
-          specialtyIds: await scopeFor(ctx.user),
-          limit: input?.limit,
-          offset: input?.offset,
-        })
-      ),
+    listAll: mentorProcedure.input(pageInput).query(async ({ ctx, input }) =>
+      listTasks({
+        includeArchived: true,
+        specialtyIds: await scopeFor(ctx.user),
+        limit: input?.limit,
+        offset: input?.offset,
+      })
+    ),
     create: mentorProcedure
       .input(
         z.object({
@@ -668,21 +683,10 @@ export const appRouter = router({
               message: "Son tarix keçmişdə ola bilməz",
             });
         }
-        const ids = await getUserSpecialtyIds(ctx.user.id);
-        let specialtyId: number | null = null;
-        if (ctx.user.role === "admin") {
-          specialtyId = input.specialtyId ?? null;
-        } else {
-          if (ids.length === 0)
-            throw new TRPCError({
-              code: "FORBIDDEN",
-              message: "Sizə ixtisas təyin edilməyib",
-            });
-          specialtyId =
-            input.specialtyId && ids.includes(input.specialtyId)
-              ? input.specialtyId
-              : ids[0];
-        }
+        const specialtyId = await resolveCreateSpecialty(
+          ctx.user,
+          input.specialtyId
+        );
         const types = Array.from(new Set(input.allowedTypes ?? []));
         const unknown = types.filter(t => !SELECTABLE_TYPES.has(t));
         if (unknown.length)
@@ -745,7 +749,13 @@ export const appRouter = router({
             "Qiymətləndirilməmiş təhvil var — əvvəlcə hamısını qiymətləndirin",
         });
       }
-      await deleteTaskWithSubmissions(input.id);
+      if ((await deleteTaskWithSubmissions(input.id)) === false) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message:
+            "Qiymətləndirilməmiş təhvil var — əvvəlcə hamısını qiymətləndirin",
+        });
+      }
       return { success: true } as const;
     }),
   }),
@@ -982,21 +992,10 @@ export const appRouter = router({
             message: "Bitmə vaxtı başlanğıcdan sonra olmalıdır",
           });
         }
-        const ids = await getUserSpecialtyIds(ctx.user.id);
-        let specialtyId: number | null = null;
-        if (ctx.user.role === "admin") {
-          specialtyId = input.specialtyId ?? null;
-        } else {
-          if (ids.length === 0)
-            throw new TRPCError({
-              code: "FORBIDDEN",
-              message: "Sizə ixtisas təyin edilməyib",
-            });
-          specialtyId =
-            input.specialtyId && ids.includes(input.specialtyId)
-              ? input.specialtyId
-              : ids[0];
-        }
+        const specialtyId = await resolveCreateSpecialty(
+          ctx.user,
+          input.specialtyId
+        );
         return createLesson({
           title: input.title,
           instructor: input.instructor,

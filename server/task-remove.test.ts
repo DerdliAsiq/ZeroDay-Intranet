@@ -48,6 +48,7 @@ describe("tasks.remove pending qaydası", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(getUserSpecialtyIds).mockResolvedValue([1]);
+    vi.mocked(deleteTaskWithSubmissions).mockResolvedValue(true);
     vi.mocked(getTaskById).mockResolvedValue({
       id: 1,
       status: "active",
@@ -66,6 +67,16 @@ describe("tasks.remove pending qaydası", () => {
       code: "BAD_REQUEST",
     });
     expect(deleteTaskWithSubmissions).not.toHaveBeenCalled();
+  });
+
+  it("yoxlamadan sonra təhvil gəlsə (tranzaksiya false qaytarır) silinmir", async () => {
+    vi.mocked(countPendingSubmissionsByTask).mockResolvedValue(0);
+    vi.mocked(deleteTaskWithSubmissions).mockResolvedValue(false);
+    await expect(
+      appRouter.createCaller(context()).tasks.remove({ id: 1 })
+    ).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+    });
   });
 
   it("hamısı reviewed-dirsə təhvillərlə birlikdə silir", async () => {

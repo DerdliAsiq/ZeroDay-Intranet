@@ -5,27 +5,20 @@ import { createServer } from "http";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
 import { appRouter } from "../routers";
 import { hashPassword } from "./auth";
-import { adminSeedPasswordProblem } from "./password";
+import { jsonBody, smallJson } from "./bodyParser";
+import { adminSeedPasswordProblem, jwtSecretProblem } from "./password";
 import { createContext } from "./context";
 import { ENV } from "./env";
 import {
   examStartIpLimiter,
   loginIpLimiter,
   loginLimiter,
-  procedureNames,
   registrationIpLimiter,
   registrationLimiter,
   rejectBatchedAuth,
 } from "./rateLimit";
 import { serveStatic, setupVite } from "./vite";
 import { ensureAdmin, getDb } from "../db";
-
-// replaceQuestions: 300 sual × (5000 + 5×1000 simvol), Azərbaycan hərfləri UTF-8-də 2 bayt → ~6mb ola bilər.
-const LARGE_BODY_PROCEDURES = new Set([
-  "submissions.create",
-  "exams.parseWord",
-  "exams.replaceQuestions",
-]);
 
 const CSP = [
   "default-src 'self'",
@@ -67,6 +60,13 @@ async function seedAdmin() {
 }
 
 async function startServer() {
+  const secretProblem = jwtSecretProblem(ENV.cookieSecret);
+  if (secretProblem) {
+    console.error(
+      `[Auth] server açılmadı: ${secretProblem}. Yeni açar: openssl rand -hex 32`
+    );
+    process.exit(1);
+  }
   const app = express();
   const server = createServer(app);
   // Önündəki proxy sayı (Render: 1). Səhv dəyər rate limit və imtahan IP qaydasını X-Forwarded-For
@@ -86,18 +86,8 @@ async function startServer() {
       res.setHeader("Content-Security-Policy", CSP);
     next();
   });
-  // 20MB fayl base64-də ~27MB olur; JSON gövdəsi üçün kiçik ehtiyatla 30mb — amma yalnız fayl
-  // qəbul edən prosedurlarda. Qalanları 4mb (300 suallıq imtahan ~3mb): qeydiyyat kimi açıq
-  // endpoint'lərə nəhəng gövdə göndərib yaddaşı/bazanı doldurmaq olmasın.
-  const largeJson = express.json({ limit: "30mb" });
-  const smallJson = express.json({ limit: "4mb" });
-  app.use("/api/trpc", (req, res, next) =>
-    procedureNames(req.path).some(n => LARGE_BODY_PROCEDURES.has(n))
-      ? largeJson(req, res, next)
-      : smallJson(req, res, next)
-  );
+  app.use("/api/trpc", jsonBody);
   app.use(smallJson);
-  app.use(express.urlencoded({ limit: "1mb", extended: true }));
 
   app.get("/api/health", (_req, res) => {
     res.json({ ok: true, time: new Date().toISOString() });
@@ -129,6 +119,8 @@ async function startServer() {
     createExpressMiddleware({
       router: appRouter,
       createContext,
+      // Bir sorğuda çox çağırış göndərib bazanı yükləmək olmasın (client: maxItems).
+      maxBatchSize: 20,
       onError({ error, path }) {
         if (error.code === "INTERNAL_SERVER_ERROR")
           console.error(`[tRPC] ${path ?? "?"}:`, error);
@@ -145,7 +137,9 @@ async function startServer() {
   await seedAdmin();
 
   const port = parseInt(process.env.PORT || "3000", 10);
-  server.listen(port, "0.0.0.0", () => {
+  // Lokal inkişafda server şəbəkəyə açılmır; production'da (Render) 0.0.0.0 lazımdır.
+  const host = process.env.NODE_ENV === "development" ? "127.0.0.1" : "0.0.0.0";
+  server.listen(port, host, () => {
     console.log(`Server running on port ${port}`);
   });
 }

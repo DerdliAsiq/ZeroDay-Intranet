@@ -55,12 +55,14 @@ function SpecialtyPicker({
   role,
   selected,
   specialties,
+  disabled,
   onSave,
 }: {
   userId: number;
   role: string;
   selected: number[];
   specialties: { id: number; name: string }[];
+  disabled?: boolean;
   onSave: (userId: number, ids: number[]) => void;
 }) {
   const toggle = (id: number) => {
@@ -79,8 +81,9 @@ function SpecialtyPicker({
         <button
           key={s.id}
           type="button"
+          disabled={disabled}
           onClick={() => toggle(s.id)}
-          className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${selected.includes(s.id) ? "bg-emerald-500 text-white" : "bg-slate-100 text-slate-500"}`}
+          className={`rounded-full px-2.5 py-1 text-[11px] font-semibold disabled:opacity-50 ${selected.includes(s.id) ? "bg-emerald-500 text-white" : "bg-slate-100 text-slate-500"}`}
         >
           {s.name}
         </button>
@@ -164,11 +167,12 @@ export default function AdminUsers() {
     },
     onError: e => toast.error(e.message),
   });
-  const refreshSpecialties = () => {
-    specialtyList.refetch();
-    assignments.refetch();
-    users.refetch();
-  };
+  const refreshSpecialties = () =>
+    Promise.all([
+      specialtyList.refetch(),
+      assignments.refetch(),
+      users.refetch(),
+    ]);
   const addSpecialty = trpc.specialties.create.useMutation({
     onSuccess: () => {
       toast.success("İxtisas əlavə edildi");
@@ -192,10 +196,11 @@ export default function AdminUsers() {
     onError: e => toast.error(e.message),
   });
   const setUserSpecialties = trpc.specialties.setForUser.useMutation({
-    onSuccess: () => {
+    onSuccess: async () => {
       toast.success("İxtisaslar yeniləndi");
-      refreshSpecialties();
       utils.auth.me.invalidate();
+      // Gözlənilir: siyahı yenilənənə qədər düymələr bağlı qalsın, köhnə seçim göndərilməsin.
+      await refreshSpecialties();
     },
     onError: e => toast.error(e.message),
   });
@@ -304,6 +309,7 @@ export default function AdminUsers() {
                     <SpecialtyPicker
                       userId={u.id}
                       role="student"
+                      disabled={setUserSpecialties.isPending}
                       selected={(assignments.data ?? [])
                         .filter(a => a.userId === u.id)
                         .map(a => a.specialtyId)}
@@ -497,6 +503,7 @@ export default function AdminUsers() {
                       <SpecialtyPicker
                         userId={u.id}
                         role={u.role}
+                        disabled={setUserSpecialties.isPending}
                         selected={u.specialtyIds ?? []}
                         specialties={
                           (specialtyList.data ?? []) as {

@@ -7,6 +7,8 @@ vi.mock("./db", async importOriginal => {
   return {
     ...mod,
     getUserSpecialtyIds: vi.fn(),
+    getUserById: vi.fn(),
+    setUserRole: vi.fn(),
     getTaskById: vi.fn(),
     getSubmissionById: vi.fn(),
     updateSubmission: vi.fn(),
@@ -21,7 +23,9 @@ import {
   createTask,
   getSubmissionById,
   getTaskById,
+  getUserById,
   getUserSpecialtyIds,
+  setUserRole,
   listStudents,
   listSubmissions,
   listTasks,
@@ -144,13 +148,11 @@ describe("ixtisas bazlı yetki ayrımı", () => {
 
   it("mentorun yaratdığı task onun ixtisasına bağlanır", async () => {
     vi.mocked(getUserSpecialtyIds).mockResolvedValue([1]);
-    await appRouter
-      .createCaller(context("mentor", 1))
-      .tasks.create({
-        title: "Test task",
-        description: "Test description",
-        specialtyId: 2,
-      });
+    await appRouter.createCaller(context("mentor", 1)).tasks.create({
+      title: "Test task",
+      description: "Test description",
+      specialtyId: 2,
+    });
     expect(createTask).toHaveBeenCalledWith(
       expect.objectContaining({ specialtyId: 1 })
     );
@@ -161,15 +163,36 @@ describe("ixtisas bazlı yetki ayrımı", () => {
     expect(listTasks).toHaveBeenCalledWith(
       expect.objectContaining({ specialtyIds: undefined })
     );
-    await appRouter
-      .createCaller(context("admin", 100))
-      .tasks.create({
-        title: "Test task",
-        description: "Test description",
-        specialtyId: null,
-      });
+    await appRouter.createCaller(context("admin", 100)).tasks.create({
+      title: "Test task",
+      description: "Test description",
+      specialtyId: null,
+    });
     expect(createTask).toHaveBeenCalledWith(
       expect.objectContaining({ specialtyId: null })
     );
+  });
+});
+
+describe("rol dəyişəndə ixtisas", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(getUserById).mockResolvedValue({ id: 5 } as never);
+  });
+  const setRole = () =>
+    appRouter
+      .createCaller(context("admin", 1))
+      .admin.setRole({ id: 5, role: "mentor" });
+
+  it("bir neçə ixtisaslı istifadəçi mentor edilə bilməz", async () => {
+    vi.mocked(getUserSpecialtyIds).mockResolvedValue([1, 2]);
+    await expect(setRole()).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    expect(setUserRole).not.toHaveBeenCalled();
+  });
+
+  it("bir ixtisaslı mentor edilə bilər", async () => {
+    vi.mocked(getUserSpecialtyIds).mockResolvedValue([1]);
+    await expect(setRole()).resolves.toEqual({ success: true });
+    expect(setUserRole).toHaveBeenCalledWith(5, "mentor");
   });
 });

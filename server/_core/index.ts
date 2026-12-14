@@ -8,12 +8,24 @@ import { hashPassword } from "./auth";
 import { adminSeedPasswordProblem } from "./password";
 import { createContext } from "./context";
 import { ENV } from "./env";
-import { examStartIpLimiter, loginIpLimiter, loginLimiter, procedureNames, registrationIpLimiter, registrationLimiter, rejectBatchedAuth } from "./rateLimit";
+import {
+  examStartIpLimiter,
+  loginIpLimiter,
+  loginLimiter,
+  procedureNames,
+  registrationIpLimiter,
+  registrationLimiter,
+  rejectBatchedAuth,
+} from "./rateLimit";
 import { serveStatic, setupVite } from "./vite";
 import { ensureAdmin, getDb } from "../db";
 
 // replaceQuestions: 300 sual × (5000 + 5×1000 simvol), Azərbaycan hərfləri UTF-8-də 2 bayt → ~6mb ola bilər.
-const LARGE_BODY_PROCEDURES = new Set(["submissions.create", "exams.parseWord", "exams.replaceQuestions"]);
+const LARGE_BODY_PROCEDURES = new Set([
+  "submissions.create",
+  "exams.parseWord",
+  "exams.replaceQuestions",
+]);
 
 const CSP = [
   "default-src 'self'",
@@ -40,7 +52,9 @@ async function seedAdmin() {
   if (!ENV.adminEmail || !ENV.adminPassword) return;
   const problem = adminSeedPasswordProblem(ENV.adminPassword);
   if (problem) {
-    console.error(`[Seed] admin skipped: ${problem}. Güçlü bir ADMIN_PASSWORD ayarlayın.`);
+    console.error(
+      `[Seed] admin skipped: ${problem}. Güçlü bir ADMIN_PASSWORD ayarlayın.`
+    );
     return;
   }
   try {
@@ -60,12 +74,16 @@ async function startServer() {
   app.set("trust proxy", trustProxySetting(process.env.TRUST_PROXY));
   app.disable("x-powered-by");
   app.use((_req, res, next) => {
-    res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+    res.setHeader(
+      "Strict-Transport-Security",
+      "max-age=31536000; includeSubDomains"
+    );
     res.setHeader("X-Frame-Options", "DENY");
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
     // Dev'də Vite inline skript (HMR) istifadə edir, ona görə CSP yalnız production'da.
-    if (process.env.NODE_ENV === "production") res.setHeader("Content-Security-Policy", CSP);
+    if (process.env.NODE_ENV === "production")
+      res.setHeader("Content-Security-Policy", CSP);
     next();
   });
   // 20MB fayl base64-də ~27MB olur; JSON gövdəsi üçün kiçik ehtiyatla 30mb — amma yalnız fayl
@@ -74,7 +92,9 @@ async function startServer() {
   const largeJson = express.json({ limit: "30mb" });
   const smallJson = express.json({ limit: "4mb" });
   app.use("/api/trpc", (req, res, next) =>
-    procedureNames(req.path).some((n) => LARGE_BODY_PROCEDURES.has(n)) ? largeJson(req, res, next) : smallJson(req, res, next),
+    procedureNames(req.path).some(n => LARGE_BODY_PROCEDURES.has(n))
+      ? largeJson(req, res, next)
+      : smallJson(req, res, next)
   );
   app.use(smallJson);
   app.use(express.urlencoded({ limit: "1mb", extended: true }));
@@ -110,7 +130,8 @@ async function startServer() {
       router: appRouter,
       createContext,
       onError({ error, path }) {
-        if (error.code === "INTERNAL_SERVER_ERROR") console.error(`[tRPC] ${path ?? "?"}:`, error);
+        if (error.code === "INTERNAL_SERVER_ERROR")
+          console.error(`[tRPC] ${path ?? "?"}:`, error);
       },
     })
   );

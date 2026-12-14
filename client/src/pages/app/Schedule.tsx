@@ -101,8 +101,7 @@ export default function Schedule({ isStaff, isAdmin }: PageProps) {
                 {l.instructor} — {l.room || "Onlayn"}
               </p>
               <div className="mt-5 border-t border-slate-100 pt-4 text-sm font-semibold">
-                {formatDateTime(l.startsAt)} →{" "}
-                {formatTime(l.endsAt)}
+                {formatDateTime(l.startsAt)} → {formatTime(l.endsAt)}
               </div>
               {isStaff && (
                 <div className="mt-4 flex gap-2">

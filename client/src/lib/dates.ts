@@ -6,7 +6,9 @@ export function localInputToIso(value: string): string {
 }
 
 // Date → datetime-local sahəsi üçün "YYYY-MM-DDTHH:mm" (yerli saat).
-export function dateToLocalInput(value: Date | string | null | undefined): string {
+export function dateToLocalInput(
+  value: Date | string | null | undefined
+): string {
   if (!value) return "";
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return "";
@@ -14,21 +16,29 @@ export function dateToLocalInput(value: Date | string | null | undefined): strin
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-export function formatDateTime(value: Date | string | null | undefined): string {
-  return value ? new Date(value).toLocaleString("az-AZ", { dateStyle: "short", timeStyle: "short" }) : "—";
+export function formatDateTime(
+  value: Date | string | null | undefined
+): string {
+  return value
+    ? new Date(value).toLocaleString("az-AZ", {
+        dateStyle: "short",
+        timeStyle: "short",
+      })
+    : "—";
 }
 
 // Son tarix üçün qısa, rəngli status: "3 gün qaldı", "5 saat qaldı", "Müddət bitib".
 export function deadlineInfo(
   due: Date | string | null | undefined,
-  now = Date.now(),
+  now = Date.now()
 ): { label: string; tone: "green" | "amber" | "red" } | null {
   if (!due) return null;
   const diff = new Date(due).getTime() - now;
   if (Number.isNaN(diff)) return null;
   if (diff <= 0) return { label: "Müddət bitib", tone: "red" };
   const minutes = Math.floor(diff / 60_000);
-  if (minutes < 60) return { label: `${Math.max(1, minutes)} dəqiqə qaldı`, tone: "red" };
+  if (minutes < 60)
+    return { label: `${Math.max(1, minutes)} dəqiqə qaldı`, tone: "red" };
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return { label: `${hours} saat qaldı`, tone: "amber" };
   const days = Math.floor(hours / 24);
@@ -36,5 +46,10 @@ export function deadlineInfo(
 }
 
 export function formatTime(value: Date | string | null | undefined): string {
-  return value ? new Date(value).toLocaleTimeString("az-AZ", { hour: "2-digit", minute: "2-digit" }) : "—";
+  return value
+    ? new Date(value).toLocaleTimeString("az-AZ", {
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+    : "—";
 }

@@ -1,8 +1,19 @@
 import { Suspense, lazy, useEffect, useState } from "react";
 import { useAuth } from "@/_core/hooks/useAuth";
 import {
-  LayoutDashboard, ClipboardCheck, CalendarDays, Users, LogOut,
-  ShieldCheck, Menu, X, KeyRound, FileCheck2, Moon, Sun, Search,
+  LayoutDashboard,
+  ClipboardCheck,
+  CalendarDays,
+  Users,
+  LogOut,
+  ShieldCheck,
+  Menu,
+  X,
+  KeyRound,
+  FileCheck2,
+  Moon,
+  Sun,
+  Search,
 } from "lucide-react";
 import Login from "./Login";
 import { PageSkeleton } from "@/components/Panel";
@@ -32,7 +43,9 @@ const SLUGS: Record<TabId, string> = {
   users: "istifadeciler",
   account: "hesab",
 };
-const BY_SLUG = Object.fromEntries(Object.entries(SLUGS).map(([tab, slug]) => [slug, tab as TabId]));
+const BY_SLUG = Object.fromEntries(
+  Object.entries(SLUGS).map(([tab, slug]) => [slug, tab as TabId])
+);
 
 const nav: { id: TabId; label: string; icon: typeof LayoutDashboard }[] = [
   { id: "overview", label: "İcmal", icon: LayoutDashboard },
@@ -66,7 +79,7 @@ export default function Home() {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setPaletteOpen((v) => !v);
+        setPaletteOpen(v => !v);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -75,11 +88,16 @@ export default function Home() {
   // Mobil menyu: Esc ilə bağlansın və açıq olanda arxa fon sürüşməsin.
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
     window.addEventListener("keydown", onKey);
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    return () => { window.removeEventListener("keydown", onKey); document.body.style.overflow = prev; };
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prev;
+    };
   }, [open]);
 
   const isAdmin = user?.role === "admin";
@@ -91,67 +109,151 @@ export default function Home() {
   const param = tab === requested ? route.param : null;
 
   // Tab dəyişəndə səhifənin yuxarısına qayıt.
-  useEffect(() => { window.scrollTo({ top: 0 }); }, [tab]);
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, [tab]);
 
-  if (loading) return <div className="grid min-h-screen place-items-center bg-[var(--app-bg)] text-slate-500">Sistem yüklənir...</div>;
+  if (loading)
+    return (
+      <div className="grid min-h-screen place-items-center bg-[var(--app-bg)] text-slate-500">
+        Sistem yüklənir...
+      </div>
+    );
   if (!user) return <Login />;
 
   const navigate: PageProps["navigate"] = (t, p) => route.navigate(SLUGS[t], p);
   const setTab = (t: TabId) => navigate(t);
-  const roleLabel = user.role === "admin" ? "Administrator" : user.role === "mentor" ? "Mentor" : "Tələbə";
+  const roleLabel =
+    user.role === "admin"
+      ? "Administrator"
+      : user.role === "mentor"
+        ? "Mentor"
+        : "Tələbə";
   const pageProps: PageProps = { isStaff, isAdmin, navigate };
   const examParam = param && /^\d+$/.test(param) ? Number(param) : null;
   const openExam = (id: number | null) => navigate("exams", id);
 
   return (
     <div className="min-h-screen bg-[var(--app-bg)] text-slate-900">
-      {open && <div className="theme-fixed fixed inset-0 z-30 bg-slate-950/50 backdrop-blur-sm lg:hidden" onClick={() => setOpen(false)} aria-hidden="true" />}
-      <aside id="main-menu" aria-label="Əsas menyu" className={`theme-fixed fixed inset-y-0 left-0 z-40 flex w-72 max-w-[85vw] flex-col overflow-y-auto overscroll-contain border-r border-slate-200 bg-slate-950 px-5 py-6 text-white transition-transform lg:translate-x-0 ${open ? "translate-x-0" : "-translate-x-full"}`}>
+      {open && (
+        <div
+          className="theme-fixed fixed inset-0 z-30 bg-slate-950/50 backdrop-blur-sm lg:hidden"
+          onClick={() => setOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+      <aside
+        id="main-menu"
+        aria-label="Əsas menyu"
+        className={`theme-fixed fixed inset-y-0 left-0 z-40 flex w-72 max-w-[85vw] flex-col overflow-y-auto overscroll-contain border-r border-slate-200 bg-slate-950 px-5 py-6 text-white transition-transform lg:translate-x-0 ${open ? "translate-x-0" : "-translate-x-full"}`}
+      >
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="grid size-10 place-items-center rounded-xl bg-emerald-400 text-slate-950"><ShieldCheck size={21} /></div>
-            <div><b className="block tracking-wide">ZERO DAY</b><span className="text-[10px] text-slate-400">INTRANET / 01</span></div>
+            <div className="grid size-10 place-items-center rounded-xl bg-emerald-400 text-slate-950">
+              <ShieldCheck size={21} />
+            </div>
+            <div>
+              <b className="block tracking-wide">ZERO DAY</b>
+              <span className="text-[10px] text-slate-400">INTRANET / 01</span>
+            </div>
           </div>
-          <button className="lg:hidden" onClick={() => setOpen(false)} aria-label="Menyunu bağla"><X /></button>
+          <button
+            className="lg:hidden"
+            onClick={() => setOpen(false)}
+            aria-label="Menyunu bağla"
+          >
+            <X />
+          </button>
         </div>
         <div className="mt-8 rounded-2xl border border-slate-800 bg-slate-900/70 p-4 lg:mt-12">
-          <p className="text-[10px] font-bold uppercase tracking-[.18em] text-emerald-400">Current member</p>
+          <p className="text-[10px] font-bold uppercase tracking-[.18em] text-emerald-400">
+            Current member
+          </p>
           <p className="mt-2 font-semibold">{user.name || "Zero Day üzvü"}</p>
           <p className="mt-1 truncate text-xs text-slate-400">{user.email}</p>
         </div>
         <nav className="mt-6 space-y-1.5 lg:mt-8 lg:space-y-2">
-          {nav.map((n) => (
-            <button key={n.id} aria-current={tab === n.id ? "page" : undefined} onClick={() => { setTab(n.id); setOpen(false); }} className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm transition ${tab === n.id ? "bg-emerald-400 font-semibold text-slate-950" : "text-slate-400 hover:bg-slate-900 hover:text-white"}`}>
-              <n.icon size={18} />{n.label}
+          {nav.map(n => (
+            <button
+              key={n.id}
+              aria-current={tab === n.id ? "page" : undefined}
+              onClick={() => {
+                setTab(n.id);
+                setOpen(false);
+              }}
+              className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm transition ${tab === n.id ? "bg-emerald-400 font-semibold text-slate-950" : "text-slate-400 hover:bg-slate-900 hover:text-white"}`}
+            >
+              <n.icon size={18} />
+              {n.label}
             </button>
           ))}
           {isStaff && (
-            <button aria-current={tab === "manage" ? "page" : undefined} onClick={() => { setTab("manage"); setOpen(false); }} className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm transition ${tab === "manage" ? "bg-emerald-400 font-semibold text-slate-950" : "text-slate-400 hover:bg-slate-900 hover:text-white"}`}>
-              <Users size={18} />İdarəetmə
+            <button
+              aria-current={tab === "manage" ? "page" : undefined}
+              onClick={() => {
+                setTab("manage");
+                setOpen(false);
+              }}
+              className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm transition ${tab === "manage" ? "bg-emerald-400 font-semibold text-slate-950" : "text-slate-400 hover:bg-slate-900 hover:text-white"}`}
+            >
+              <Users size={18} />
+              İdarəetmə
             </button>
           )}
           {isAdmin && (
-            <button aria-current={tab === "users" ? "page" : undefined} onClick={() => { setTab("users"); setOpen(false); }} className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm transition ${tab === "users" ? "bg-emerald-400 font-semibold text-slate-950" : "text-slate-400 hover:bg-slate-900 hover:text-white"}`}>
-              <Users size={18} />İstifadəçilər
+            <button
+              aria-current={tab === "users" ? "page" : undefined}
+              onClick={() => {
+                setTab("users");
+                setOpen(false);
+              }}
+              className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm transition ${tab === "users" ? "bg-emerald-400 font-semibold text-slate-950" : "text-slate-400 hover:bg-slate-900 hover:text-white"}`}
+            >
+              <Users size={18} />
+              İstifadəçilər
             </button>
           )}
-          <button aria-current={tab === "account" ? "page" : undefined} onClick={() => { setTab("account"); setOpen(false); }} className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm transition ${tab === "account" ? "bg-emerald-400 font-semibold text-slate-950" : "text-slate-400 hover:bg-slate-900 hover:text-white"}`}>
-            <KeyRound size={18} />Hesab
+          <button
+            aria-current={tab === "account" ? "page" : undefined}
+            onClick={() => {
+              setTab("account");
+              setOpen(false);
+            }}
+            className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm transition ${tab === "account" ? "bg-emerald-400 font-semibold text-slate-950" : "text-slate-400 hover:bg-slate-900 hover:text-white"}`}
+          >
+            <KeyRound size={18} />
+            Hesab
           </button>
         </nav>
         <div className="mt-auto pt-6">
-          <button onClick={() => logout()} className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm text-slate-400 hover:bg-slate-900 hover:text-white">
-            <LogOut size={17} />Çıxış
+          <button
+            onClick={() => logout()}
+            className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm text-slate-400 hover:bg-slate-900 hover:text-white"
+          >
+            <LogOut size={17} />
+            Çıxış
           </button>
         </div>
       </aside>
 
       <div className="lg:pl-72">
         <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-slate-200 bg-white/85 px-4 backdrop-blur sm:px-5 md:h-20 md:px-10">
-          <button className="-ml-1 grid size-10 shrink-0 place-items-center rounded-lg hover:bg-slate-100 lg:hidden" onClick={() => setOpen(true)} aria-label="Menyunu aç" aria-expanded={open} aria-controls="main-menu"><Menu size={22} /></button>
+          <button
+            className="-ml-1 grid size-10 shrink-0 place-items-center rounded-lg hover:bg-slate-100 lg:hidden"
+            onClick={() => setOpen(true)}
+            aria-label="Menyunu aç"
+            aria-expanded={open}
+            aria-controls="main-menu"
+          >
+            <Menu size={22} />
+          </button>
           <div className="min-w-0 flex-1">
-            <p className="hidden text-xs font-bold uppercase tracking-[.18em] text-emerald-600 md:block">Zero Day / Workspace</p>
-            <h1 className="truncate text-lg font-bold md:mt-1 md:text-xl">{titles[tab] ?? tab}</h1>
+            <p className="hidden text-xs font-bold uppercase tracking-[.18em] text-emerald-600 md:block">
+              Zero Day / Workspace
+            </p>
+            <h1 className="truncate text-lg font-bold md:mt-1 md:text-xl">
+              {titles[tab] ?? tab}
+            </h1>
           </div>
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
             <button
@@ -162,21 +264,29 @@ export default function Home() {
             >
               <Search size={16} />
               <span className="hidden md:inline">Axtar</span>
-              <kbd className="hidden rounded bg-slate-100 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-slate-500 md:inline">Ctrl K</kbd>
+              <kbd className="hidden rounded bg-slate-100 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-slate-500 md:inline">
+                Ctrl K
+              </kbd>
             </button>
             {toggleTheme && (
               <button
                 type="button"
                 onClick={toggleTheme}
-                aria-label={theme === "dark" ? "Açıq rejimə keç" : "Qaranlıq rejimə keç"}
+                aria-label={
+                  theme === "dark" ? "Açıq rejimə keç" : "Qaranlıq rejimə keç"
+                }
                 title={theme === "dark" ? "Açıq rejim" : "Qaranlıq rejim"}
                 className="grid size-10 place-items-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-900"
               >
                 {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
               </button>
             )}
-            <span className="hidden text-sm text-slate-500 sm:block">{roleLabel}</span>
-            <div className="hidden size-10 place-items-center rounded-full bg-emerald-100 font-bold text-emerald-700 sm:grid">{(user.name || "Z")[0]}</div>
+            <span className="hidden text-sm text-slate-500 sm:block">
+              {roleLabel}
+            </span>
+            <div className="hidden size-10 place-items-center rounded-full bg-emerald-100 font-bold text-emerald-700 sm:grid">
+              {(user.name || "Z")[0]}
+            </div>
           </div>
         </header>
 
@@ -186,9 +296,16 @@ export default function Home() {
             {tab === "tasks" && <Tasks {...pageProps} />}
             {tab === "schedule" && <Schedule {...pageProps} />}
             {tab === "manage" && isStaff && <Manage />}
-            {tab === "exams" && (isStaff
-              ? <ExamsStaff isAdmin={isAdmin} selectedId={examParam} onSelect={openExam} />
-              : <ExamsStudent activeExamId={examParam} onOpen={openExam} />)}
+            {tab === "exams" &&
+              (isStaff ? (
+                <ExamsStaff
+                  isAdmin={isAdmin}
+                  selectedId={examParam}
+                  onSelect={openExam}
+                />
+              ) : (
+                <ExamsStudent activeExamId={examParam} onOpen={openExam} />
+              ))}
             {tab === "users" && isAdmin && <AdminUsers />}
             {tab === "account" && <Account />}
           </Suspense>
@@ -200,7 +317,11 @@ export default function Home() {
         )}
         {paletteOpen && (
           <Suspense fallback={null}>
-            <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} {...pageProps} />
+            <CommandPalette
+              open={paletteOpen}
+              onOpenChange={setPaletteOpen}
+              {...pageProps}
+            />
           </Suspense>
         )}
       </div>

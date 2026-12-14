@@ -309,7 +309,9 @@ export default function Manage() {
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="truncate font-semibold">
-                      {s.studentName || <span className="text-slate-400">Ad yoxdur</span>}
+                      {s.studentName || (
+                        <span className="text-slate-400">Ad yoxdur</span>
+                      )}
                     </p>
                     <p className="truncate text-xs text-slate-400">
                       {s.studentEmail || `#${s.studentId}`}
@@ -319,11 +321,17 @@ export default function Manage() {
                     {s.status === "reviewed" ? "Qiymətləndirilib" : "Gözləyir"}
                   </Badge>
                 </div>
-                <p className="mt-2 line-clamp-2 text-sm">{taskTitle(s.taskId)}</p>
+                <p className="mt-2 line-clamp-2 text-sm">
+                  {taskTitle(s.taskId)}
+                </p>
                 <div className="mt-2 flex items-center justify-between gap-3 text-xs text-slate-500">
                   <span>{formatDateTime(s.submittedAt)}</span>
                   <span className="font-semibold text-slate-700">
-                    {s.grade !== null ? `${s.grade}/10` : s.status === "reviewed" ? "—" : "Qiymət ver →"}
+                    {s.grade !== null
+                      ? `${s.grade}/10`
+                      : s.status === "reviewed"
+                        ? "—"
+                        : "Qiymət ver →"}
                   </span>
                 </div>
               </button>

@@ -1,5 +1,7 @@
 import { boolean, index, integer, jsonb, pgEnum, pgTable, primaryKey, serial, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/pg-core";
 
+export type RubricItem = { label: string; max: number };
+
 export const roleEnum = pgEnum("role", ["admin", "mentor", "student"]);
 export const accountStatusEnum = pgEnum("account_status", ["pending", "approved", "rejected"]);
 export const taskStatusEnum = pgEnum("task_status", ["active", "archived"]);
@@ -43,6 +45,8 @@ export const tasks = pgTable("tasks", {
   status: taskStatusEnum("status").default("active").notNull(),
   allowedTypes: text("allowedTypes").array(),
   assigneeIds: integer("assigneeIds").array(),
+  // Qiymətləndirmə meyarları; maksimumların cəmi 10. Null = tək qiymət.
+  rubric: jsonb("rubric").$type<RubricItem[]>(),
   specialtyId: integer("specialtyId").references(() => specialties.id, { onDelete: "set null" }),
   createdBy: integer("createdBy").notNull().references(() => users.id, { onDelete: "cascade" }),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
@@ -61,6 +65,8 @@ export const submissions = pgTable("submissions", {
   status: submissionStatusEnum("status").default("submitted").notNull(),
   feedback: text("feedback"),
   grade: integer("grade"),
+  // tasks.rubric sırası ilə meyar balları.
+  rubricScores: jsonb("rubricScores").$type<number[]>(),
   submittedAt: timestamp("submittedAt").defaultNow().notNull(),
   reviewedAt: timestamp("reviewedAt"),
 }, (table) => ({

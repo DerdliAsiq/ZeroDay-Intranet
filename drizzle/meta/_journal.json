@@ -78,6 +78,13 @@
       "when": 1797284701173,
       "tag": "0010_exotic_doctor_octopus",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797285381960,
+      "tag": "0011_bitter_rocket_racer",
+      "breakpoints": true
     }
   ]
 }

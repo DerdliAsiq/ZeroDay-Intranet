@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import { Badge, Card } from "@/components/Panel";
+import { type RubricItem } from "@/components/RubricBreakdown";
 import {
   Sheet,
   SheetContent,
@@ -23,6 +24,8 @@ type Row = SubmissionRow & {
   fileSize: number | null;
   submittedAt: Date | string;
   reviewedAt: Date | string | null;
+  rubricScores: number[] | null;
+  taskRubric: RubricItem[] | null;
 };
 
 type Filter = "all" | "submitted" | "reviewed";
@@ -49,21 +52,37 @@ function GradePanel({
     row.grade !== null ? String(row.grade) : ""
   );
   const [feedback, setFeedback] = useState(row.feedback ?? "");
+  const rubric = row.taskRubric?.length ? row.taskRubric : null;
+  const initialScores = () =>
+    rubric?.map((_, i) => String(row.rubricScores?.[i] ?? "")) ?? [];
+  const [scores, setScores] = useState(initialScores);
   // Başqa təhvilə keçəndə formu həmin təhvilin məlumatı ilə doldur.
   useEffect(() => {
     setGrade(row.grade !== null ? String(row.grade) : "");
     setFeedback(row.feedback ?? "");
-  }, [row.id, row.grade, row.feedback]);
+    setScores(initialScores());
+  }, [row.id, row.grade, row.feedback, row.rubricScores]);
 
   const review = trpc.submissions.review.useMutation({
     onError: e => toast.error(e.message),
   });
-  const n = Number(grade);
-  const valid = grade.trim() !== "" && Number.isInteger(n) && n >= 0 && n <= 10;
+  const inRange = (value: string, max: number) =>
+    value.trim() !== "" &&
+    Number.isInteger(Number(value)) &&
+    Number(value) >= 0 &&
+    Number(value) <= max;
+  const sum = scores.reduce((acc, s) => acc + (Number(s) || 0), 0);
+  const valid = rubric
+    ? rubric.every((r, i) => inRange(scores[i] ?? "", r.max))
+    : inRange(grade, 10);
   const graded = row.grade !== null;
   const save = (thenNext: boolean) => {
     review.mutate(
-      { id: row.id, grade: n, feedback: feedback.trim() || undefined },
+      {
+        id: row.id,
+        ...(rubric ? { scores: scores.map(Number) } : { grade: Number(grade) }),
+        feedback: feedback.trim() || undefined,
+      },
       {
         onSuccess: () => {
           toast.success(graded ? "Qiymət yeniləndi" : "Qiymət verildi");
@@ -148,22 +167,52 @@ function GradePanel({
         </div>
 
         <div className="space-y-3 rounded-xl bg-slate-50 p-4">
-          <label className="block text-xs font-semibold text-slate-500">
-            Qiymət (0–10)
-            <input
-              className="field mt-1 w-28 text-center"
-              type="number"
-              min={0}
-              max={10}
-              step={1}
-              inputMode="numeric"
-              value={grade}
-              onChange={e => setGrade(e.target.value)}
-              onKeyDown={e => {
-                if (e.key === "Enter" && valid) save(true);
-              }}
-            />
-          </label>
+          {rubric ? (
+            <div className="space-y-2">
+              {rubric.map((r, i) => (
+                <label
+                  key={i}
+                  className="flex items-center justify-between gap-3 text-xs font-semibold text-slate-500"
+                >
+                  {r.label} (0–{r.max})
+                  <input
+                    className="field w-20 shrink-0 text-center"
+                    type="number"
+                    min={0}
+                    max={r.max}
+                    step={1}
+                    inputMode="numeric"
+                    value={scores[i] ?? ""}
+                    onChange={e =>
+                      setScores(prev =>
+                        rubric.map((_, x) =>
+                          x === i ? e.target.value : (prev[x] ?? "")
+                        )
+                      )
+                    }
+                  />
+                </label>
+              ))}
+              <p className="text-right text-sm font-bold">Cəmi: {sum} / 10</p>
+            </div>
+          ) : (
+            <label className="block text-xs font-semibold text-slate-500">
+              Qiymət (0–10)
+              <input
+                className="field mt-1 w-28 text-center"
+                type="number"
+                min={0}
+                max={10}
+                step={1}
+                inputMode="numeric"
+                value={grade}
+                onChange={e => setGrade(e.target.value)}
+                onKeyDown={e => {
+                  if (e.key === "Enter" && valid) save(true);
+                }}
+              />
+            </label>
+          )}
           <label className="block text-xs font-semibold text-slate-500">
             Rəy (tələbə görəcək)
             <textarea

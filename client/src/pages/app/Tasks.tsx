@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import AssigneePicker from "@/components/AssigneePicker";
 import ConfirmButton from "@/components/ConfirmButton";
 import { Badge, Card } from "@/components/Panel";
+import RubricBreakdown, { type RubricItem } from "@/components/RubricBreakdown";
 import { deadlineInfo, formatDateTime, localInputToIso } from "@/lib/dates";
 import {
   Dialog,
@@ -34,6 +35,7 @@ const EMPTY_TASK = {
   allowedTypes: DEFAULT_ALLOWED_TYPES,
   assigneeIds: [] as number[],
   specialtyId: null as number | null,
+  rubric: [] as RubricItem[],
 };
 
 export default function Tasks({ isStaff, isAdmin }: PageProps) {
@@ -136,6 +138,13 @@ export default function Tasks({ isStaff, isAdmin }: PageProps) {
     input.click();
   };
 
+  const setCriterion = (index: number, patch: Partial<RubricItem>) =>
+    setTask(t => ({
+      ...t,
+      rubric: t.rubric.map((r, i) => (i === index ? { ...r, ...patch } : r)),
+    }));
+  const rubricTotal = task.rubric.reduce((sum, r) => sum + r.max, 0);
+
   if (!dash.data) return <DashFallback dash={dash} />;
   const data = dash.data;
   const taskTitles: Record<number, string> = {};
@@ -171,6 +180,7 @@ export default function Tasks({ isStaff, isAdmin }: PageProps) {
           dueAt: Date | string | null;
           allowedTypes: string[] | null;
           assigneeIds: number[] | null;
+          rubric: RubricItem[] | null;
         }) => {
           const mySub = (
             (data?.submissions ?? []) as {
@@ -181,6 +191,7 @@ export default function Tasks({ isStaff, isAdmin }: PageProps) {
               feedback: string | null;
               fileName: string | null;
               submittedAt: Date | string;
+              rubricScores: number[] | null;
             }[]
           ).find(s => s.taskId === t.id);
           const pastDue = t.dueAt
@@ -215,6 +226,10 @@ export default function Tasks({ isStaff, isAdmin }: PageProps) {
                     {(t.allowedTypes ?? []).join(", ").toUpperCase() ||
                       "Hamısı"}
                   </p>
+                  <RubricBreakdown
+                    rubric={t.rubric}
+                    scores={graded ? mySub?.rubricScores : null}
+                  />
                   {!isStaff && mySub && (
                     <p className="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-500">
                       <FileText size={14} />
@@ -324,6 +339,8 @@ export default function Tasks({ isStaff, isAdmin }: PageProps) {
                   feedback: string | null;
                   status: string;
                   taskTitle?: string | null;
+                  taskRubric: RubricItem[] | null;
+                  rubricScores: number[] | null;
                 }[]
               )
                 .filter(
@@ -343,6 +360,12 @@ export default function Tasks({ isStaff, isAdmin }: PageProps) {
                           taskTitles[s.taskId] ??
                           `Task #${s.taskId}`}
                       </p>
+                      {s.rubricScores && (
+                        <RubricBreakdown
+                          rubric={s.taskRubric}
+                          scores={s.rubricScores}
+                        />
+                      )}
                       {s.feedback && (
                         <p className="mt-1 max-w-2xl rounded-xl bg-emerald-50 p-2 text-sm leading-6 text-emerald-800">
                           Rəy: {s.feedback}
@@ -453,6 +476,73 @@ export default function Tasks({ isStaff, isAdmin }: PageProps) {
                       {ext}
                     </button>
                   ))}
+                </div>
+              </div>
+              <div className="md:col-span-2">
+                <p className="mb-2 text-xs font-semibold text-slate-500">
+                  Qiymətləndirmə meyarları (istəyə bağlı, cəmi 10 bal)
+                </p>
+                <div className="space-y-2">
+                  {task.rubric.map((r, i) => (
+                    <div key={i} className="flex items-center gap-2">
+                      <input
+                        className="field flex-1"
+                        placeholder="Meyar"
+                        aria-label={`${i + 1}-ci meyarın adı`}
+                        maxLength={120}
+                        value={r.label}
+                        onChange={e =>
+                          setCriterion(i, { label: e.target.value })
+                        }
+                      />
+                      <input
+                        className="field w-20 text-center"
+                        type="number"
+                        min={1}
+                        max={10}
+                        aria-label={`${i + 1}-ci meyarın balı`}
+                        value={r.max || ""}
+                        onChange={e =>
+                          setCriterion(i, { max: Number(e.target.value) })
+                        }
+                      />
+                      <button
+                        type="button"
+                        className="danger"
+                        onClick={() =>
+                          setTask(t => ({
+                            ...t,
+                            rubric: t.rubric.filter((_, x) => x !== i),
+                          }))
+                        }
+                      >
+                        Çıxar
+                      </button>
+                    </div>
+                  ))}
+                </div>
+                <div className="mt-2 flex items-center gap-3">
+                  <button
+                    type="button"
+                    className="secondary"
+                    disabled={task.rubric.length >= 10}
+                    onClick={() =>
+                      setTask(t => ({
+                        ...t,
+                        rubric: [...t.rubric, { label: "", max: 1 }],
+                      }))
+                    }
+                  >
+                    <Plus size={14} />
+                    Meyar əlavə et
+                  </button>
+                  {task.rubric.length > 0 && (
+                    <span
+                      className={`text-xs font-semibold ${rubricTotal === 10 ? "text-emerald-700" : "text-amber-700"}`}
+                    >
+                      Cəmi: {rubricTotal} / 10
+                    </span>
+                  )}
                 </div>
               </div>
               <button

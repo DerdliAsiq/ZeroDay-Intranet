@@ -523,6 +523,8 @@ export async function listSubmissions(
       status: submissions.status,
       feedback: submissions.feedback,
       grade: submissions.grade,
+      rubricScores: submissions.rubricScores,
+      taskRubric: tasks.rubric,
       submittedAt: submissions.submittedAt,
       reviewedAt: submissions.reviewedAt,
       studentName: users.name,
@@ -700,7 +702,8 @@ export async function getTaskById(id: number) {
 export async function updateSubmission(
   id: number,
   feedback: string | undefined,
-  grade: number
+  grade: number,
+  rubricScores: number[] | null = null
 ) {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
@@ -710,6 +713,7 @@ export async function updateSubmission(
       status: "reviewed",
       feedback: feedback ?? null,
       grade,
+      rubricScores,
       fileData: null,
       fileSize: null,
       reviewedAt: new Date(),

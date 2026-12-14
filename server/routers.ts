@@ -130,6 +130,7 @@ async function assertSubmissionAccess(
       message: "Bu təhvil sizin ixtisasınıza aid deyil",
     });
   }
+  return task;
 }
 
 async function requireLesson(user: { id: number; role: string }, id: number) {
@@ -678,6 +679,15 @@ export const appRouter = router({
             .max(20)
             .optional(),
           assigneeIds: z.array(ID).max(1000).optional(),
+          rubric: z
+            .array(
+              z.object({
+                label: z.string().trim().min(1).max(120),
+                max: z.number().int().min(1).max(10),
+              })
+            )
+            .max(10)
+            .optional(),
           specialtyId: z.number().int().nullable().optional(),
         })
       )
@@ -696,6 +706,12 @@ export const appRouter = router({
               message: "Son tarix keçmişdə ola bilməz",
             });
         }
+        const rubric = input.rubric?.length ? input.rubric : null;
+        if (rubric && rubric.reduce((sum, r) => sum + r.max, 0) !== 10)
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "Meyar ballarının cəmi 10 olmalıdır",
+          });
         const specialtyId = await resolveCreateSpecialty(
           ctx.user,
           input.specialtyId
@@ -730,6 +746,7 @@ export const appRouter = router({
           status: "active",
           allowedTypes: types.length ? types : DEFAULT_ALLOWED_TYPES,
           assigneeIds: assigneeIds.length ? assigneeIds : null,
+          rubric,
           createdBy: ctx.user.id,
         });
       }),
@@ -914,11 +931,15 @@ export const appRouter = router({
       }),
     review: mentorProcedure
       .input(
-        z.object({
-          id: ID,
-          feedback: z.string().max(5000).optional(),
-          grade: z.number().int().min(0).max(10),
-        })
+        z
+          .object({
+            id: ID,
+            feedback: z.string().max(5000).optional(),
+            // Rubrikli taskda qiymət scores cəmindən hesablanır, grade nəzərə alınmır.
+            grade: z.number().int().min(0).max(10).optional(),
+            scores: z.array(z.number().int().min(0).max(10)).max(10).optional(),
+          })
+          .refine(v => v.grade !== undefined || v.scores !== undefined)
       )
       .mutation(async ({ ctx, input }) => {
         const sub = await getSubmissionById(input.id);
@@ -927,8 +948,29 @@ export const appRouter = router({
             code: "NOT_FOUND",
             message: "Təhvil tapılmadı",
           });
-        await assertSubmissionAccess(ctx.user, sub);
-        return updateSubmission(input.id, input.feedback, input.grade);
+        const task = await assertSubmissionAccess(ctx.user, sub);
+        const rubric = task?.rubric;
+        let grade = input.grade;
+        let scores: number[] | null = null;
+        if (rubric?.length) {
+          const given = input.scores ?? [];
+          if (
+            given.length !== rubric.length ||
+            given.some((score, i) => score > rubric[i].max)
+          )
+            throw new TRPCError({
+              code: "BAD_REQUEST",
+              message: "Hər meyara düzgün bal yazın",
+            });
+          scores = given;
+          grade = given.reduce((sum, score) => sum + score, 0);
+        }
+        if (grade === undefined)
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "Qiymət yazın",
+          });
+        return updateSubmission(input.id, input.feedback, grade, scores);
       }),
     download: protectedProcedure
       .input(idInput)

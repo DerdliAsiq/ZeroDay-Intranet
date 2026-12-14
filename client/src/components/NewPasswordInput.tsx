@@ -79,8 +79,8 @@ export default function NewPasswordInput({
           className={`field ${mismatch ? "!border-red-400" : matched ? "!border-emerald-400" : ""}`}
           type={show ? "text" : "password"}
           autoComplete="new-password"
-          placeholder="Şifrəni təkrar yaz"
-          aria-label="Şifrəni təkrar yaz"
+          placeholder="Şifrəni təkrar yazın"
+          aria-label="Şifrəni təkrar yazın"
           value={confirm}
           onChange={e => onConfirmChange(e.target.value)}
         />

@@ -395,7 +395,7 @@ export const examRouter = router({
       if (input.status === "draft" && (await countExamAttempts(exam.id)) > 0) {
         throw new TRPCError({
           code: "BAD_REQUEST",
-          message: "Cəhd olan imtahan qaralamaya qaytarıla bilməz",
+          message: "Artıq başlanmış imtahan qaralamaya qaytarıla bilməz",
         });
       }
       await updateExam(exam.id, { status: input.status });
@@ -481,7 +481,7 @@ export const examRouter = router({
       if (exam.status !== "closed" && (await countExamAttempts(exam.id)) > 0) {
         throw new TRPCError({
           code: "BAD_REQUEST",
-          message: "Cəhd olan imtahanı silmək üçün əvvəlcə onu bağlayın",
+          message: "Artıq başlanmış imtahanı silmək üçün əvvəlcə onu bağlayın",
         });
       }
       await deleteExam(exam.id);

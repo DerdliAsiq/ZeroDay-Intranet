@@ -51,7 +51,7 @@ export default function Tasks({ isStaff, isAdmin }: PageProps) {
   } | null>(null);
   const createTask = trpc.tasks.create.useMutation({
     onSuccess: () => {
-      toast.success("Tapşırıq yaradıldı");
+      toast.success("Task yaradıldı");
       setTask(EMPTY_TASK);
       setCreating(false);
       refreshAll();
@@ -110,7 +110,7 @@ export default function Tasks({ isStaff, isAdmin }: PageProps) {
           "submissions.create",
           {
             taskId,
-            note: "Fayl ilə təqdim edildi",
+            note: "Fayl əlavə edilib",
             fileName: file.name,
             fileType: file.type,
             fileData,
@@ -125,7 +125,7 @@ export default function Tasks({ isStaff, isAdmin }: PageProps) {
         toast.success("Təhvil göndərildi");
         refreshAll();
       } catch (e) {
-        toast.error(e instanceof Error ? e.message : "Təhvil alınmadı");
+        toast.error(e instanceof Error ? e.message : "Təhvil verilmədi");
       } finally {
         setUpload(null);
       }
@@ -145,19 +145,19 @@ export default function Tasks({ isStaff, isAdmin }: PageProps) {
       {isStaff && (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-slate-500">
-            {(data?.tasks ?? []).length} aktiv tapşırıq
+            {(data?.tasks ?? []).length} aktiv task
           </p>
           <button className="primary" onClick={() => setCreating(true)}>
             <Plus size={16} />
-            Yeni tapşırıq
+            Yeni task
           </button>
         </div>
       )}
       {!(data?.tasks ?? []).length && (
         <Card className="p-10 text-center text-sm text-slate-400">
           {isStaff
-            ? 'Hələ aktiv tapşırıq yoxdur — "Yeni tapşırıq" ilə yaradın.'
-            : "Hazırda aktiv tapşırıq yoxdur."}
+            ? 'Hələ aktiv task yoxdur — "Yeni task" ilə yaradın.'
+            : "Hazırda aktiv task yoxdur."}
         </Card>
       )}
       {(data?.tasks || []).map(
@@ -191,7 +191,7 @@ export default function Tasks({ isStaff, isAdmin }: PageProps) {
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     {t.assigneeIds?.length ? (
-                      <Badge tone="blue">Xüsusi</Badge>
+                      <Badge tone="blue">Seçilmiş tələbələrə</Badge>
                     ) : null}
                     {!isStaff && mySub ? (
                       <Badge tone={graded ? "green" : "blue"}>
@@ -208,7 +208,7 @@ export default function Tasks({ isStaff, isAdmin }: PageProps) {
                     {t.description}
                   </p>
                   <p className="mt-2 text-xs text-slate-400">
-                    İcazəli formatlar:{" "}
+                    İcazə verilən formatlar:{" "}
                     {(t.allowedTypes ?? []).join(", ").toUpperCase() ||
                       "Hamısı"}
                   </p>
@@ -312,7 +312,7 @@ export default function Tasks({ isStaff, isAdmin }: PageProps) {
             !(data?.tasks ?? []).some((t: { id: number }) => t.id === s.taskId)
         ) && (
           <Card className="p-6">
-            <h3 className="font-bold">Arxiv və bitmiş qiymətlərim</h3>
+            <h3 className="font-bold">Arxivdəki taskların qiymətləri</h3>
             <div className="mt-4 space-y-3">
               {(
                 (data?.submissions ?? []) as {
@@ -338,7 +338,7 @@ export default function Tasks({ isStaff, isAdmin }: PageProps) {
                       <p className="font-semibold">
                         {s.taskTitle ??
                           taskTitles[s.taskId] ??
-                          `Tapşırıq #${s.taskId}`}
+                          `Task #${s.taskId}`}
                       </p>
                       {s.feedback && (
                         <p className="mt-1 max-w-2xl rounded-xl bg-emerald-50 p-2 text-sm leading-6 text-emerald-800">
@@ -364,14 +364,14 @@ export default function Tasks({ isStaff, isAdmin }: PageProps) {
         <Dialog open={creating} onOpenChange={setCreating}>
           <DialogContent className="max-h-[90vh] overflow-y-auto bg-white sm:max-w-2xl">
             <DialogHeader>
-              <DialogTitle>Yeni tapşırıq</DialogTitle>
+              <DialogTitle>Yeni task</DialogTitle>
               <DialogDescription>
-                Tələbələr tapşırığı dərhal görəcək.
+                Tələbələr taskı dərhal görəcək.
               </DialogDescription>
             </DialogHeader>
             <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
               <label className="text-xs font-semibold text-slate-500">
-                Tapşırıq adı
+                Task adı
                 <input
                   className="field mt-1"
                   placeholder="Məs. SQL injection laboratoriyası"
@@ -411,7 +411,7 @@ export default function Tasks({ isStaff, isAdmin }: PageProps) {
                     })
                   }
                 >
-                  <option value="">Hamıya (ümumi tapşırıq)</option>
+                  <option value="">Hamıya (ümumi task)</option>
                   {(specialtyList.data ?? []).map(s => (
                     <option key={s.id} value={s.id}>
                       {s.name}
@@ -421,7 +421,7 @@ export default function Tasks({ isStaff, isAdmin }: PageProps) {
               )}
               <div className="md:col-span-2">
                 <p className="mb-2 text-xs font-semibold text-slate-500">
-                  Kimə? (boş = hamıya)
+                  Kimə? (heç kim seçilməsə, hamıya)
                 </p>
                 <AssigneePicker
                   students={
@@ -437,7 +437,7 @@ export default function Tasks({ isStaff, isAdmin }: PageProps) {
               </div>
               <div className="md:col-span-2">
                 <p className="mb-2 text-xs font-semibold text-slate-500">
-                  İcazəli fayl tipləri
+                  İcazə verilən fayl tipləri
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {FILE_TYPE_PRESETS.map(ext => (
@@ -472,7 +472,7 @@ export default function Tasks({ isStaff, isAdmin }: PageProps) {
       {isStaff && (
         <Card className="p-6">
           <h3 className="font-bold">
-            Arxivdəki tapşırıqlar (
+            Arxivdəki tasklar (
             {
               ((allTasks.data ?? []) as { status: string }[]).filter(
                 t => t.status === "archived"

@@ -53,7 +53,7 @@ export default function CommandPalette({
     },
     {
       tab: "tasks",
-      label: "Tapşırıqlar",
+      label: "Tasklar",
       icon: ClipboardCheck,
       keywords: "task təhvil",
     },
@@ -73,7 +73,7 @@ export default function CommandPalette({
       ? [
           {
             tab: "manage" as TabId,
-            label: "İdarəetmə — təhvillər və qiymətləndirmə",
+            label: "Qiymətləndirmə — təhvillər",
             icon: Users,
             keywords: "qiymət təhvil",
           },
@@ -114,10 +114,10 @@ export default function CommandPalette({
       open={open}
       onOpenChange={onOpenChange}
       title="Axtarış"
-      description="Səhifə, tapşırıq, imtahan və ya dərs axtarın"
+      description="Səhifə, task, imtahan və ya dərs axtarın"
       className="bg-white sm:max-w-lg"
     >
-      <CommandInput placeholder="Axtar: səhifə, tapşırıq, imtahan..." />
+      <CommandInput placeholder="Axtar: səhifə, task, imtahan..." />
       <CommandList>
         <CommandEmpty>Heç nə tapılmadı.</CommandEmpty>
         <CommandGroup heading="Səhifələr">
@@ -147,11 +147,11 @@ export default function CommandPalette({
           </CommandGroup>
         )}
         {tasks.length > 0 && (
-          <CommandGroup heading="Tapşırıqlar">
+          <CommandGroup heading="Tasklar">
             {tasks.map(t => (
               <CommandItem
                 key={`task-${t.id}`}
-                value={`tapşırıq ${t.title} #${t.id}`}
+                value={`task ${t.title} #${t.id}`}
                 onSelect={() => go("tasks")}
               >
                 <ClipboardCheck />
@@ -184,7 +184,7 @@ export default function CommandPalette({
               }}
             >
               {theme === "dark" ? <Sun /> : <Moon />}
-              {theme === "dark" ? "Açıq rejimə keç" : "Qaranlıq rejimə keç"}
+              {theme === "dark" ? "İşıqlı rejimə keç" : "Qaranlıq rejimə keç"}
               <CommandShortcut>Tema</CommandShortcut>
             </CommandItem>
           </CommandGroup>

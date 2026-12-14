@@ -49,17 +49,17 @@ const BY_SLUG = Object.fromEntries(
 
 const nav: { id: TabId; label: string; icon: typeof LayoutDashboard }[] = [
   { id: "overview", label: "İcmal", icon: LayoutDashboard },
-  { id: "tasks", label: "Tapşırıqlar", icon: ClipboardCheck },
+  { id: "tasks", label: "Tasklar", icon: ClipboardCheck },
   { id: "schedule", label: "Dərs cədvəli", icon: CalendarDays },
   { id: "exams", label: "İmtahanlar", icon: FileCheck2 },
 ];
 
 const titles: Record<TabId, string> = {
   overview: "Xoş gəldin",
-  tasks: "Tapşırıqlar",
+  tasks: "Tasklar",
   schedule: "Dərs cədvəli",
   exams: "İmtahanlar",
-  manage: "İdarəetmə mərkəzi",
+  manage: "Qiymətləndirmə",
   users: "İstifadəçilər",
   account: "Hesab",
 };
@@ -116,7 +116,7 @@ export default function Home() {
   if (loading)
     return (
       <div className="grid min-h-screen place-items-center bg-[var(--app-bg)] text-slate-500">
-        Sistem yüklənir...
+        Yüklənir...
       </div>
     );
   if (!user) return <Login />;
@@ -194,7 +194,7 @@ export default function Home() {
               className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm transition ${tab === "manage" ? "bg-emerald-400 font-semibold text-slate-950" : "text-slate-400 hover:bg-slate-900 hover:text-white"}`}
             >
               <Users size={18} />
-              İdarəetmə
+              Qiymətləndirmə
             </button>
           )}
           {isAdmin && (
@@ -267,9 +267,9 @@ export default function Home() {
                 type="button"
                 onClick={toggleTheme}
                 aria-label={
-                  theme === "dark" ? "Açıq rejimə keç" : "Qaranlıq rejimə keç"
+                  theme === "dark" ? "İşıqlı rejimə keç" : "Qaranlıq rejimə keç"
                 }
-                title={theme === "dark" ? "Açıq rejim" : "Qaranlıq rejim"}
+                title={theme === "dark" ? "İşıqlı rejim" : "Qaranlıq rejim"}
                 className="grid size-10 place-items-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-900"
               >
                 {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}

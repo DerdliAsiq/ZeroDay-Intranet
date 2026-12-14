@@ -19,7 +19,7 @@ export async function scopeFor(user: {
 export async function assertSpecialtyScope(
   user: { id: number; role: string },
   specialtyId: number | null,
-  message = "Bu tapşırıq sizin ixtisasınıza aid deyil"
+  message = "Bu task sizin ixtisasınıza aid deyil"
 ) {
   if (user.role === "admin") return;
   const ids = await getUserSpecialtyIds(user.id);

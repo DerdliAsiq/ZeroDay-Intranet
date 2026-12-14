@@ -64,7 +64,7 @@ export default function SpecialtyChooser({
               <ConfirmButton
                 className="shrink-0 rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700"
                 armedClassName="shrink-0 rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-bold text-white"
-                confirmText="Təsdiqlə — geri çıxmaq olmur"
+                confirmText="Təsdiqlə (sonra çıxmaq olmur)"
                 pending={join.isPending && join.variables?.specialtyId === s.id}
                 pendingText="Qoşulur..."
                 onConfirm={() => join.mutate({ specialtyId: s.id })}

@@ -565,7 +565,7 @@ export const appRouter = router({
       if ((await countSpecialtyUsage(input.id)) > 0) {
         throw new TRPCError({
           code: "BAD_REQUEST",
-          message: "Bu ixtisasa bağlı istifadəçi, tapşırıq və ya dərs var",
+          message: "Bu ixtisasa bağlı istifadəçi, task və ya dərs var",
         });
       }
       await deleteSpecialty(input.id);
@@ -705,7 +705,7 @@ export const appRouter = router({
             throw new TRPCError({
               code: "BAD_REQUEST",
               message:
-                "Seçilən tələbələrdən bəziləri bu tapşırığın ixtisasında deyil",
+                "Seçilən tələbələrdən bəziləri bu taskın ixtisasında deyil",
             });
           }
         }
@@ -727,7 +727,7 @@ export const appRouter = router({
         if (!task)
           throw new TRPCError({
             code: "NOT_FOUND",
-            message: "Tapşırıq tapılmadı",
+            message: "Task tapılmadı",
           });
         await assertCanModify(ctx.user, task);
         await setTaskStatus(input.id, input.status);
@@ -738,7 +738,7 @@ export const appRouter = router({
       if (!task)
         throw new TRPCError({
           code: "NOT_FOUND",
-          message: "Tapşırıq tapılmadı",
+          message: "Task tapılmadı",
         });
       await assertCanModify(ctx.user, task);
       const pending = await countPendingSubmissionsByTask(input.id);
@@ -809,21 +809,21 @@ export const appRouter = router({
         if (!task)
           throw new TRPCError({
             code: "NOT_FOUND",
-            message: "Tapşırıq tapılmadı",
+            message: "Task tapılmadı",
           });
         if (task.specialtyId !== null) {
           const mine = await getUserSpecialtyIds(ctx.user.id);
           if (!mine.includes(task.specialtyId)) {
             throw new TRPCError({
               code: "FORBIDDEN",
-              message: "Bu tapşırıq sizin ixtisasınıza aid deyil",
+              message: "Bu task sizin ixtisasınıza aid deyil",
             });
           }
         }
         if (task.status !== "active") {
           throw new TRPCError({
             code: "BAD_REQUEST",
-            message: "Tapşırıq arxivdədir — təhvil bağlıdır",
+            message: "Task arxivdədir — təhvil bağlıdır",
           });
         }
         if (task.dueAt && new Date(task.dueAt).getTime() < Date.now()) {
@@ -838,7 +838,7 @@ export const appRouter = router({
         ) {
           throw new TRPCError({
             code: "FORBIDDEN",
-            message: "Bu tapşırıq sizə təyin edilməyib",
+            message: "Bu task sizə təyin edilməyib",
           });
         }
         const existing = await listSubmissions(ctx.user.id);
@@ -873,7 +873,7 @@ export const appRouter = router({
           if (!allowed.includes(ext)) {
             throw new TRPCError({
               code: "BAD_REQUEST",
-              message: `İcazəli formatlar: ${allowed.join(", ").toUpperCase()}`,
+              message: `İcazə verilən formatlar: ${allowed.join(", ").toUpperCase()}`,
             });
           }
         }

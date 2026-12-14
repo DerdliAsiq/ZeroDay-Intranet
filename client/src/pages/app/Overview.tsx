@@ -106,7 +106,7 @@ function NextUp({
           onClick={onOpenTasks}
           className="mt-4 inline-flex items-center gap-1 text-sm font-bold"
         >
-          Tapşırıqlara keç
+          Tasklara keç
           <ArrowRight size={14} />
         </button>
       )}
@@ -209,9 +209,9 @@ export default function Overview({ isStaff, navigate }: PageProps) {
         key: "due",
         tone: d?.tone === "green" ? "green" : "amber",
         icon: Clock3,
-        title: `${openDue.length} tapşırıq təhvil gözləyir`,
+        title: `${openDue.length} task təhvil gözləyir`,
         detail: `Ən yaxını: ${first.title} — ${d?.label ?? formatDateTime(first.dueAt)}`,
-        cta: "Tapşırıqlara keç",
+        cta: "Tasklara keç",
         onClick: () => navigate("tasks"),
       });
     }
@@ -223,7 +223,7 @@ export default function Overview({ isStaff, navigate }: PageProps) {
         tone: "green",
         icon: ClipboardCheck,
         title: `Son qiymətiniz: ${last.grade}/10`,
-        detail: last.taskTitle ?? "Tapşırıq",
+        detail: last.taskTitle ?? "Task",
         cta: "Bütün qiymətlər",
         onClick: () => navigate("tasks"),
       });
@@ -240,9 +240,9 @@ export default function Overview({ isStaff, navigate }: PageProps) {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {(
           [
-            ["Aktiv tapşırıq", data?.stats.tasks ?? 0, ClipboardCheck],
+            ["Aktiv task", data?.stats.tasks ?? 0, ClipboardCheck],
             ["Təhvil", data?.stats.submissions ?? 0, Upload],
-            ["Dərs sessiyası", lessons.length, CalendarDays],
+            ["Qarşıdakı dərslər", lessons.length, CalendarDays],
             ["Klub üzvü", data?.stats.students ?? 0, Users],
           ] as [string, number, typeof ClipboardCheck][]
         ).map(([label, value, Icon]) => {
@@ -261,7 +261,7 @@ export default function Overview({ isStaff, navigate }: PageProps) {
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.4fr_1fr]">
         <Card className="p-6">
           <div className="flex items-center justify-between">
-            <h3 className="font-bold">Son tapşırıqlar</h3>
+            <h3 className="font-bold">Son tasklar</h3>
             <button
               onClick={() => navigate("tasks")}
               className="text-xs font-semibold text-emerald-600"
@@ -286,7 +286,10 @@ export default function Overview({ isStaff, navigate }: PageProps) {
                     <div className="min-w-0">
                       <p className="font-semibold">{t.title}</p>
                       <p className="mt-1 text-xs text-slate-500">
-                        {t.assigneeIds?.length ? "Xüsusi" : "Hamıya"} —{" "}
+                        {t.assigneeIds?.length
+                          ? "Seçilmiş tələbələrə"
+                          : "Hamıya"}{" "}
+                        —{" "}
                         {t.dueAt
                           ? `son tarix: ${formatDateTime(t.dueAt)}`
                           : "son tarix yoxdur"}
@@ -297,7 +300,7 @@ export default function Overview({ isStaff, navigate }: PageProps) {
                       return d ? (
                         <Badge tone={d.tone}>{d.label}</Badge>
                       ) : (
-                        <Badge tone="slate">Açıq</Badge>
+                        <Badge tone="slate">Müddətsiz</Badge>
                       );
                     })()}
                   </div>
@@ -305,13 +308,13 @@ export default function Overview({ isStaff, navigate }: PageProps) {
               )}
             {!data?.tasks?.length && (
               <p className="py-8 text-center text-sm text-slate-400">
-                Hələ tapşırıq yoxdur.
+                Hələ task yoxdur.
               </p>
             )}
           </div>
         </Card>
         <Card className="p-6">
-          <h3 className="font-bold">Növbəti sessiyalar</h3>
+          <h3 className="font-bold">Növbəti dərslər</h3>
           <div className="mt-5 space-y-3">
             {lessons.slice(0, 3).map(l => (
               <div key={l.id} className="flex gap-3 rounded-xl bg-slate-50 p-4">

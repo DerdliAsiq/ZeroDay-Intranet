@@ -26,7 +26,7 @@ export function ResultLine({
       className={`${big ? "text-3xl" : "text-sm"} font-bold ${result.passed ? "text-emerald-700" : "text-rose-700"}`}
     >
       {result.percent}% ({result.score}/{result.maxScore}) —{" "}
-      {result.passed ? "Keçdi" : "Kəsildi"}
+      {result.passed ? "Keçdi" : "Keçmədi"}
     </p>
   );
 }
@@ -397,7 +397,7 @@ export default function ExamsStudent({
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="font-bold">{e.title}</h3>
               {a?.status === "finished" ? (
-                <Badge tone="slate">Verilib</Badge>
+                <Badge tone="slate">Təhvil verilib</Badge>
               ) : a ? (
                 <Badge tone="blue">Davam edir</Badge>
               ) : e.open ? (

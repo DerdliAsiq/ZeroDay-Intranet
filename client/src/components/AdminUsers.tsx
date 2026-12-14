@@ -264,7 +264,7 @@ export default function AdminUsers() {
           ))}
           {specialtyList.isSuccess && !specialtyList.data?.length && (
             <p className="text-sm text-slate-400">
-              Hələ ixtisas yoxdur — yuxarıdan əlavə et.
+              Hələ ixtisas yoxdur — yuxarıdan əlavə edin.
             </p>
           )}
         </div>
@@ -371,7 +371,7 @@ export default function AdminUsers() {
           <DialogHeader>
             <DialogTitle>Yeni istifadəçi</DialogTitle>
             <DialogDescription>
-              Admin yaratdığı hesab dərhal təsdiqlənmiş olur.
+              Administratorun yaratdığı hesab dərhal təsdiqlənir.
             </DialogDescription>
           </DialogHeader>
           <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -537,7 +537,7 @@ export default function AdminUsers() {
                         pending={
                           remove.isPending && remove.variables?.id === u.id
                         }
-                        confirmText="Bəli, silinsin (tapşırıq və imtahanları sizə keçir)"
+                        confirmText="Bəli, silinsin (task və imtahanları sizə keçir)"
                       >
                         Sil
                       </ConfirmButton>
@@ -557,7 +557,7 @@ export default function AdminUsers() {
                             reset.mutate({ id: u.id, password: resetPw })
                           }
                         >
-                          OK
+                          Saxla
                         </button>
                       </div>
                     )}

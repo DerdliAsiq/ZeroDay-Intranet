@@ -27,11 +27,11 @@ export default function SpecialtyGate({ onLogout }: { onLogout: () => void }) {
         </div>
         <div>
           <DialogTitle className="text-lg font-bold">
-            Xoş gəldin! İxtisasını seç
+            Xoş gəldin! İxtisasınızı seçin
           </DialogTitle>
           <DialogDescription className="mt-1 text-sm text-slate-500">
-            Davam etmək üçün ən azı bir ixtisasa qoşulmalısan. Tapşırıqlar,
-            dərslər və imtahanlar seçdiyin ixtisasa görə göstərilir.
+            Davam etmək üçün ən azı bir ixtisasa qoşulmalısınız. Tasklar,
+            dərslər və imtahanlar seçdiyiniz ixtisasa görə göstərilir.
           </DialogDescription>
         </div>
         <SpecialtyChooser showMine={false} />

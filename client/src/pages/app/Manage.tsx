@@ -110,7 +110,7 @@ function GradePanel({
 
       <div className="flex-1 space-y-5 overflow-y-auto px-4 py-2 text-sm">
         <div>
-          <p className="text-xs font-semibold text-slate-400">Tapşırıq</p>
+          <p className="text-xs font-semibold text-slate-400">Task</p>
           <p className="mt-1 font-semibold">{taskTitle}</p>
         </div>
         <div className="grid grid-cols-2 gap-3">
@@ -190,7 +190,7 @@ function GradePanel({
           {review.isPending
             ? "Saxlanılır..."
             : onNext
-              ? "Saxla və növbəti"
+              ? "Saxla və növbətiyə keç"
               : graded
                 ? "Qiyməti yenilə"
                 : "Qiymət ver"}
@@ -249,7 +249,7 @@ export default function Manage() {
   const done = all.filter(s => s.status === "reviewed").length;
   const tabs: { id: Filter; label: string }[] = [
     { id: "submitted", label: `Gözləyən (${pending})` },
-    { id: "reviewed", label: `Baxılan (${done})` },
+    { id: "reviewed", label: `Qiymətləndirilən (${done})` },
     { id: "all", label: `Hamısı (${all.length})` },
   ];
   // Panel açıq olan təhvil qiymətləndiriləndə "Gözləyən" siyahısından çıxır; o halda
@@ -260,8 +260,7 @@ export default function Manage() {
   const prevRow = idx > 0 ? visible[idx - 1] : null;
   const nextRow =
     idx >= 0 && idx < visible.length - 1 ? visible[idx + 1] : null;
-  const taskTitle = (id: number) =>
-    taskTitles[id] ?? `Tapşırıq #${id} (silinib)`;
+  const taskTitle = (id: number) => taskTitles[id] ?? `Task #${id} (silinib)`;
 
   return (
     <Card className="p-6">
@@ -284,7 +283,7 @@ export default function Manage() {
         ))}
         <input
           className="field ml-auto w-full !py-2 !text-xs sm:w-56"
-          placeholder="Ad, tapşırıq, fayl axtar..."
+          placeholder="Ad, task, fayl axtar..."
           aria-label="Təhvillərdə axtar"
           value={search}
           onChange={e => setSearch(e.target.value)}
@@ -336,7 +335,7 @@ export default function Manage() {
           <thead className="border-b border-slate-100 text-xs text-slate-400">
             <tr>
               <th className="pb-3">Tələbə</th>
-              <th className="pb-3">Tapşırıq</th>
+              <th className="pb-3">Task</th>
               <th className="pb-3">Təhvil</th>
               <th className="pb-3">Vəziyyət</th>
               <th className="pb-3">Qiymət</th>

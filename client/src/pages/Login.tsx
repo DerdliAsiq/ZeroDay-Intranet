@@ -47,16 +47,16 @@ export default function Login() {
           </h1>
           <p className="mt-3 text-sm leading-6 text-slate-500">
             {mode === "login"
-              ? "Email və ya istifadəçi adını, sonra şifrəni yaz."
-              : "Hesabını yarat, administrator təsdiqlədikdən sonra daxil ola bilərsən."}
+              ? "Email və ya istifadəçi adınızı və şifrənizi yazın."
+              : "Hesabınızı yaradın, administrator təsdiqlədikdən sonra daxil ola bilərsiniz."}
           </p>
 
           {registered ? (
             <div className="mt-6 rounded-xl bg-emerald-50 p-4 text-sm leading-6 text-emerald-800">
               <p className="font-bold">Qeydiyyat qəbul edildi ✓</p>
               <p className="mt-1">
-                Hesabın administratorun təsdiqini gözləyir. Təsdiqləndikdən
-                sonra daxil ola bilərsən.
+                Hesabınız administratorun təsdiqini gözləyir. Təsdiqləndikdən
+                sonra daxil ola bilərsiniz.
               </p>
               <button
                 className="primary mt-4 w-full"
@@ -156,7 +156,7 @@ export default function Login() {
                   confirm={confirm}
                   onConfirmChange={setConfirm}
                   showErrors={pwTried}
-                  label="Şifrə yarat"
+                  label="Şifrə yaradın"
                 />
               )}
               {mode === "register" &&
@@ -170,10 +170,10 @@ export default function Login() {
               {mode === "register" && specialtyList.length > 0 && (
                 <fieldset className="mt-1">
                   <legend className="text-sm font-semibold text-slate-700">
-                    İxtisas seç
+                    İxtisas seçin
                   </legend>
                   <p className="mt-0.5 text-xs text-slate-500">
-                    Bir və ya bir neçə ixtisas seç. Sonradan ixtisasdan çıxmaq
+                    Bir və ya bir neçə ixtisas seçin. Sonradan ixtisasdan çıxmaq
                     olmur.
                   </p>
                   <div className="mt-2.5 flex flex-wrap gap-2">
@@ -237,8 +237,8 @@ export default function Login() {
               }}
             >
               {mode === "login"
-                ? "Hesabın yoxdur? Qeydiyyatdan keç"
-                : "Artıq hesabın var? Daxil ol"}
+                ? "Hesabınız yoxdur? Qeydiyyatdan keçin"
+                : "Artıq hesabınız var? Daxil olun"}
             </button>
           )}
           <p className="mt-6 text-center text-xs text-slate-400">

@@ -201,8 +201,8 @@ function ExamForm({
         Sualları və variantları hər tələbə üçün qarışdır
       </label>
       <label className="text-xs font-semibold text-slate-500 md:col-span-2">
-        İcazəli IP-lər (istəyə bağlı, hər sətirdə bir: 10.0.5.0/24). Boş = hər
-        yerdən.
+        İcazə verilən IP-lər (istəyə bağlı, hər sətirdə bir: 10.0.5.0/24). Boş
+        qalsa, hər yerdən daxil olmaq olar.
         <textarea
           className="field mt-1 min-h-16 font-mono text-xs"
           value={value.allowedIps}
@@ -459,7 +459,9 @@ function ResultsSection({
   const results = trpc.exams.results.useQuery({ id: examId });
   const announce = trpc.exams.setResultsVisible.useMutation({
     onSuccess: (_r, v) => {
-      toast.success(v.visible ? "Nəticələr elan olundu" : "Elan geri alındı");
+      toast.success(
+        v.visible ? "Nəticələr elan olundu" : "Nəticələr gizlədildi"
+      );
       onChanged();
       results.refetch();
     },
@@ -496,7 +498,7 @@ function ResultsSection({
                 disabled={announce.isPending}
                 onClick={() => announce.mutate({ id: examId, visible: false })}
               >
-                Elanı geri al
+                Nəticələri gizlət
               </button>
             ) : (
               <ConfirmButton
@@ -531,7 +533,7 @@ function ResultsSection({
                   ["Cəhd", `${s.attempts}`],
                   ["Davam edir", `${s.inProgress}`],
                   ["Keçdi", `${s.passed}`],
-                  ["Kəsildi", `${s.failed}`],
+                  ["Keçmədi", `${s.failed}`],
                   ["Keçid faizi", s.passRate === null ? "—" : `${s.passRate}%`],
                   [
                     "Orta nəticə",
@@ -590,7 +592,7 @@ function ResultsSection({
                         a.result.passed ? (
                           <Badge tone="green">Keçdi</Badge>
                         ) : (
-                          <Badge tone="red">Kəsildi</Badge>
+                          <Badge tone="red">Keçmədi</Badge>
                         )
                       ) : (
                         "—"
@@ -709,7 +711,7 @@ function ExamDetailView({
               · keçid {e.passPercent}% · {d.attemptCount} cəhd
             </p>
             <p className="mt-1 text-xs text-slate-400">
-              Pəncərə: {formatDateTime(e.opensAt)} →{" "}
+              İmtahan vaxtı: {formatDateTime(e.opensAt)} →{" "}
               {formatDateTime(e.closesAt)}
               {e.allowedIps?.length ? ` · IP: ${e.allowedIps.join(", ")}` : ""}
             </p>
@@ -964,7 +966,7 @@ export default function ExamsStaff({
                     dəq · keçid {e.passPercent}% ·{" "}
                     {e.resultsMode === "immediate"
                       ? "nəticə dərhal"
-                      : "nəticə elanla"}
+                      : "nəticə elan ediləndə"}
                   </p>
                 </div>
                 <span className="text-xs text-slate-500">

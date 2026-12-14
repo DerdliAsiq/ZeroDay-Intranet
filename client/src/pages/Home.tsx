@@ -11,6 +11,7 @@ import {
   X,
   KeyRound,
   FileCheck2,
+  Library,
   Moon,
   Sun,
   Search,
@@ -23,6 +24,7 @@ import Overview from "./app/Overview";
 import Tasks from "./app/Tasks";
 import Schedule from "./app/Schedule";
 import Account from "./app/Account";
+import Resources from "./app/Resources";
 import type { PageProps, TabId } from "./app/shared";
 
 // Hər kəsə lazım olmayan hissələr ayrıca yüklənir (tələbə admin/mentor kodunu yükləmir).
@@ -39,6 +41,7 @@ const SLUGS: Record<TabId, string> = {
   tasks: "tapsiriqlar",
   schedule: "cedvel",
   exams: "imtahanlar",
+  resources: "resurslar",
   manage: "idareetme",
   users: "istifadeciler",
   account: "hesab",
@@ -52,6 +55,7 @@ const nav: { id: TabId; label: string; icon: typeof LayoutDashboard }[] = [
   { id: "tasks", label: "Tasklar", icon: ClipboardCheck },
   { id: "schedule", label: "Dərs cədvəli", icon: CalendarDays },
   { id: "exams", label: "İmtahanlar", icon: FileCheck2 },
+  { id: "resources", label: "Resurslar", icon: Library },
 ];
 
 const titles: Record<TabId, string> = {
@@ -59,6 +63,7 @@ const titles: Record<TabId, string> = {
   tasks: "Tasklar",
   schedule: "Dərs cədvəli",
   exams: "İmtahanlar",
+  resources: "Resurslar",
   manage: "Qiymətləndirmə",
   users: "İstifadəçilər",
   account: "Hesab",
@@ -289,6 +294,7 @@ export default function Home() {
             {tab === "overview" && <Overview {...pageProps} />}
             {tab === "tasks" && <Tasks {...pageProps} />}
             {tab === "schedule" && <Schedule {...pageProps} />}
+            {tab === "resources" && <Resources {...pageProps} />}
             {tab === "manage" && isStaff && <Manage />}
             {tab === "exams" &&
               (isStaff ? (

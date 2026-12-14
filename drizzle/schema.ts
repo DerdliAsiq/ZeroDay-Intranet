@@ -96,6 +96,19 @@ export const lessonAttendance = pgTable("lesson_attendance", {
   pk: primaryKey({ columns: [table.lessonId, table.studentId] }),
 }));
 
+export const resources = pgTable("resources", {
+  id: serial("id").primaryKey(),
+  title: varchar("title", { length: 240 }).notNull(),
+  url: varchar("url", { length: 2000 }).notNull(),
+  description: text("description"),
+  // restrict: ixtisas silinəndə resurs "ümumi" olub hamıya açılmasın.
+  specialtyId: integer("specialtyId").references(() => specialties.id, { onDelete: "restrict" }),
+  // Tələbənin təklifi mentor təsdiqinə qədər false.
+  approved: boolean("approved").default(false).notNull(),
+  createdBy: integer("createdBy").notNull().references(() => users.id, { onDelete: "cascade" }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
 export const examStatusEnum = pgEnum("exam_status", ["draft", "active", "closed"]);
 export const examQuestionTypeEnum = pgEnum("exam_question_type", ["single", "multiple", "true_false"]);
 export const examAttemptStatusEnum = pgEnum("exam_attempt_status", ["in_progress", "finished"]);
@@ -175,6 +188,7 @@ export type Task = typeof tasks.$inferSelect;
 export type Submission = typeof submissions.$inferSelect;
 export type Lesson = typeof lessons.$inferSelect;
 export type InsertTask = typeof tasks.$inferInsert;
+export type InsertResource = typeof resources.$inferInsert;
 export type InsertLesson = typeof lessons.$inferInsert;
 export type InsertSubmission = typeof submissions.$inferInsert;
 export type Exam = typeof exams.$inferSelect;

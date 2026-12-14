@@ -8,6 +8,7 @@ export type TabId =
   | "tasks"
   | "schedule"
   | "exams"
+  | "resources"
   | "manage"
   | "users"
   | "account";

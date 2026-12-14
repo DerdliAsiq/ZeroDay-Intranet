@@ -17,6 +17,7 @@ import {
   InsertExam,
   InsertExamQuestion,
   InsertLesson,
+  InsertResource,
   InsertSubmission,
   InsertTask,
   InsertUser,
@@ -26,6 +27,7 @@ import {
   exams,
   lessonAttendance,
   lessons,
+  resources,
   specialties,
   submissions,
   tasks,
@@ -107,7 +109,7 @@ export async function renameSpecialty(id: number, name: string) {
 export async function countSpecialtyUsage(id: number) {
   const db = await getDb();
   if (!db) return 0;
-  const [t, l, u, e] = await Promise.all([
+  const [t, l, u, e, r] = await Promise.all([
     db
       .select({ n: sql<number>`count(*)` })
       .from(tasks)
@@ -124,12 +126,17 @@ export async function countSpecialtyUsage(id: number) {
       .select({ n: sql<number>`count(*)` })
       .from(exams)
       .where(eq(exams.specialtyId, id)),
+    db
+      .select({ n: sql<number>`count(*)` })
+      .from(resources)
+      .where(eq(resources.specialtyId, id)),
   ]);
   return (
     Number(t[0]?.n ?? 0) +
     Number(l[0]?.n ?? 0) +
     Number(u[0]?.n ?? 0) +
-    Number(e[0]?.n ?? 0)
+    Number(e[0]?.n ?? 0) +
+    Number(r[0]?.n ?? 0)
   );
 }
 
@@ -390,6 +397,11 @@ export async function deleteUserCascade(id: number, reassignTo: number) {
       .update(exams)
       .set({ createdBy: reassignTo })
       .where(eq(exams.createdBy, id));
+    // Təsdiqlənmiş linklər qalsın; gözləyən təkliflər istifadəçi ilə birlikdə silinir (cascade).
+    await tx
+      .update(resources)
+      .set({ createdBy: reassignTo })
+      .where(and(eq(resources.createdBy, id), eq(resources.approved, true)));
     // assigneeIds-dən çıxarılmır: siyahı boşalsa tapşırıq "hamıya" açılardı; ID təkrar istifadə olunmur.
     await tx.delete(users).where(eq(users.id, id));
   });
@@ -783,6 +795,80 @@ export async function studentProgress(
       .orderBy(desc(lessons.startsAt)),
   ]);
   return { work, missed, attendance };
+}
+
+// ownerId verilərsə (tələbə): təsdiqlənmişlər və öz təklifləri. Heyət ixtisası üzrə hamısını görür.
+export async function listResources(specialtyIds?: number[], ownerId?: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db
+    .select({
+      id: resources.id,
+      title: resources.title,
+      url: resources.url,
+      description: resources.description,
+      specialtyId: resources.specialtyId,
+      approved: resources.approved,
+      createdBy: resources.createdBy,
+      createdAt: resources.createdAt,
+      authorName: users.name,
+    })
+    .from(resources)
+    .leftJoin(users, eq(resources.createdBy, users.id))
+    .where(
+      and(
+        specialtyIds === undefined
+          ? undefined
+          : specialtyScope(resources.specialtyId, specialtyIds),
+        ownerId === undefined
+          ? undefined
+          : or(eq(resources.approved, true), eq(resources.createdBy, ownerId))
+      )
+    )
+    .orderBy(resources.approved, desc(resources.createdAt))
+    .limit(DEFAULT_LIST_LIMIT);
+}
+
+export async function getResourceById(id: number) {
+  const db = await getDb();
+  if (!db) return undefined;
+  const r = await db
+    .select()
+    .from(resources)
+    .where(eq(resources.id, id))
+    .limit(1);
+  return r[0];
+}
+
+export async function createResource(v: InsertResource) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  await db.insert(resources).values(v);
+}
+
+export async function countPendingResources(userId: number) {
+  const db = await getDb();
+  if (!db) return 0;
+  const r = await db
+    .select({ n: sql<number>`count(*)` })
+    .from(resources)
+    .where(and(eq(resources.createdBy, userId), eq(resources.approved, false)));
+  return Number(r[0]?.n ?? 0);
+}
+
+export async function approveResource(id: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  await db
+    .update(resources)
+    .set({ approved: true })
+    .where(eq(resources.id, id));
+}
+
+export async function deleteResource(id: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  await db.delete(resources).where(eq(resources.id, id));
 }
 
 // Təsdiqlənmiş tələbə sayı. undefined = hamısı, [] = heç kim. Bir neçə ixtisaslı tələbə bir dəfə sayılır.

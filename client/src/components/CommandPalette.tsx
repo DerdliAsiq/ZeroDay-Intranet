@@ -3,6 +3,7 @@ import {
   ClipboardCheck,
   FileCheck2,
   KeyRound,
+  Library,
   LayoutDashboard,
   Moon,
   Sun,
@@ -68,6 +69,12 @@ export default function CommandPalette({
       label: "İmtahanlar",
       icon: FileCheck2,
       keywords: "imtahan test",
+    },
+    {
+      tab: "resources",
+      label: "Resurslar",
+      icon: Library,
+      keywords: "resurs link material kitabxana",
     },
     ...(isStaff
       ? [

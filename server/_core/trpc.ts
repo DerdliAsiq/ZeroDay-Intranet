@@ -12,6 +12,7 @@ const FRIENDLY_INPUT_MESSAGES: Record<string, string> = {
   name: "Ad və soyad daxil edin",
   identifier: "Email və ya istifadəçi adı daxil edin",
   code: "İmtahan şifrəsi 6-64 simvol olmalıdır",
+  url: "Link http:// və ya https:// ilə başlamalıdır",
 };
 
 // Eyni sahə adı fərqli qaydalarla işlədilən prosedurlar (məs. login'də şifrə qaydası yoxlanmır).

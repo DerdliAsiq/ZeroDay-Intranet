@@ -31,6 +31,12 @@ import {
 } from "./scope";
 import {
   addUserSpecialty,
+  approveResource,
+  countPendingResources,
+  createResource,
+  deleteResource,
+  getResourceById,
+  listResources,
   bumpSessionVersion,
   countPendingSubmissionsByTask,
   countSpecialtyUsage,
@@ -157,6 +163,16 @@ async function lessonRoster(user: { id: number; role: string }, id: number) {
         ? undefined
         : await scopeFor(user);
   return { lesson, students: await listStudents(ids) };
+}
+
+// Tələbənin eyni anda gözləyən təklif limiti: təsdiq növbəsi dolmasın.
+const MAX_PENDING_RESOURCES = 5;
+
+async function requireResource(id: number) {
+  const resource = await getResourceById(id);
+  if (!resource)
+    throw new TRPCError({ code: "NOT_FOUND", message: "Resurs tapılmadı" });
+  return resource;
 }
 
 async function requireUser(id: number) {
@@ -580,7 +596,7 @@ export const appRouter = router({
       if ((await countSpecialtyUsage(input.id)) > 0) {
         throw new TRPCError({
           code: "BAD_REQUEST",
-          message: "Bu ixtisasa bağlı istifadəçi, task və ya dərs var",
+          message: "Bu ixtisasa bağlı istifadəçi, task, dərs və ya resurs var",
         });
       }
       await deleteSpecialty(input.id);
@@ -1029,6 +1045,71 @@ export const appRouter = router({
       }),
   }),
   exams: examRouter,
+  resources: router({
+    list: protectedProcedure.query(async ({ ctx }) =>
+      listResources(
+        await scopeFor(ctx.user),
+        isStaff(ctx.user.role) ? undefined : ctx.user.id
+      )
+    ),
+    create: protectedProcedure
+      .input(
+        z.object({
+          title: z.string().trim().min(3).max(240),
+          url: z
+            .string()
+            .trim()
+            .max(2000)
+            .url()
+            .regex(/^https?:\/\//i),
+          description: z.string().trim().max(2000).optional(),
+          specialtyId: z.number().int().nullable().optional(),
+        })
+      )
+      .mutation(async ({ ctx, input }) => {
+        const staff = isStaff(ctx.user.role);
+        if (
+          !staff &&
+          (await countPendingResources(ctx.user.id)) >= MAX_PENDING_RESOURCES
+        )
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: `Ən çox ${MAX_PENDING_RESOURCES} təklif təsdiq gözləyə bilər`,
+          });
+        // Admin olmayan yalnız öz ixtisasına əlavə edir (ümumi resurs yaratmır).
+        const specialtyId = await resolveCreateSpecialty(
+          ctx.user,
+          input.specialtyId
+        );
+        await createResource({
+          title: input.title,
+          url: input.url,
+          description: input.description || null,
+          specialtyId,
+          approved: staff,
+          createdBy: ctx.user.id,
+        });
+        return { success: true } as const;
+      }),
+    approve: mentorProcedure.input(idInput).mutation(async ({ ctx, input }) => {
+      await assertCanModify(ctx.user, await requireResource(input.id));
+      await approveResource(input.id);
+      return { success: true } as const;
+    }),
+    remove: protectedProcedure
+      .input(idInput)
+      .mutation(async ({ ctx, input }) => {
+        const resource = await requireResource(input.id);
+        if (isStaff(ctx.user.role)) await assertCanModify(ctx.user, resource);
+        else if (resource.createdBy !== ctx.user.id || resource.approved)
+          throw new TRPCError({
+            code: "FORBIDDEN",
+            message: "Yalnız öz gözləyən təklifinizi silə bilərsiniz",
+          });
+        await deleteResource(input.id);
+        return { success: true } as const;
+      }),
+  }),
   lessons: router({
     list: protectedProcedure
       .input(pageInput)

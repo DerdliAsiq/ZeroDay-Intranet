@@ -23,6 +23,7 @@ import {
 import { examRouter } from "./examRouter";
 import {
   assertCanModify,
+  assertSpecialtyScope,
   canSeeStudentWork,
   isStaff,
   resolveCreateSpecialty,
@@ -51,6 +52,8 @@ import {
   getUserByEmail,
   getUserByIdentifier,
   getUserByUsername,
+  listAttendanceForStudent,
+  listLessonAttendance,
   listPendingUsers,
   listAllUserSpecialties,
   listLessons,
@@ -59,6 +62,8 @@ import {
   listTasks,
   listStudents,
   listUsers,
+  saveAttendance,
+  setAttendanceComing,
   setLessonStatus,
   setUserRole,
   renameSpecialty,
@@ -125,6 +130,31 @@ async function assertSubmissionAccess(
       message: "Bu təhvil sizin ixtisasınıza aid deyil",
     });
   }
+}
+
+async function requireLesson(user: { id: number; role: string }, id: number) {
+  const lesson = await getLessonById(id);
+  if (!lesson)
+    throw new TRPCError({ code: "NOT_FOUND", message: "Dərs tapılmadı" });
+  await assertSpecialtyScope(
+    user,
+    lesson.specialtyId,
+    "Bu dərs sizin ixtisasınıza aid deyil"
+  );
+  return lesson;
+}
+
+// Yoklama siyahısı: dərsin ixtisasındakı tələbələr. Ümumi dərsdə yaradan (və admin) hamını,
+// digər mentor yalnız öz tələbələrini görür (canSeeStudentWork ilə eyni qayda).
+async function lessonRoster(user: { id: number; role: string }, id: number) {
+  const lesson = await requireLesson(user, id);
+  const ids =
+    lesson.specialtyId !== null
+      ? [lesson.specialtyId]
+      : lesson.createdBy === user.id
+        ? undefined
+        : await scopeFor(user);
+  return { lesson, students: await listStudents(ids) };
 }
 
 async function requireUser(id: number) {
@@ -1006,9 +1036,66 @@ export const appRouter = router({
       if (!lesson)
         throw new TRPCError({ code: "NOT_FOUND", message: "Dərs tapılmadı" });
       await assertCanModify(ctx.user, lesson);
-      await deleteLesson(input.id);
+      if (!(await deleteLesson(input.id)))
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Yoklaması olan dərs silinmir — arxivləyin",
+        });
       return { success: true } as const;
     }),
+    myAttendance: protectedProcedure.query(({ ctx }) =>
+      listAttendanceForStudent(ctx.user.id)
+    ),
+    rsvp: protectedProcedure
+      .input(z.object({ id: ID, coming: z.boolean() }))
+      .mutation(async ({ ctx, input }) => {
+        if (ctx.user.role !== "student")
+          throw new TRPCError({
+            code: "FORBIDDEN",
+            message: "Bu əməliyyat yalnız tələbələr üçündür",
+          });
+        const lesson = await requireLesson(ctx.user, input.id);
+        if (
+          lesson.status !== "active" ||
+          lesson.startsAt.getTime() <= Date.now()
+        )
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "Dərs artıq başlayıb",
+          });
+        await setAttendanceComing(input.id, ctx.user.id, input.coming);
+        return { success: true } as const;
+      }),
+    attendance: mentorProcedure.input(idInput).query(async ({ ctx, input }) => {
+      const { students } = await lessonRoster(ctx.user, input.id);
+      const marks = new Map(
+        (await listLessonAttendance(input.id)).map(m => [m.studentId, m])
+      );
+      return students.map(s => ({
+        id: s.id,
+        name: s.name,
+        coming: marks.get(s.id)?.coming ?? false,
+        present: marks.get(s.id)?.present ?? null,
+      }));
+    }),
+    markAttendance: mentorProcedure
+      .input(z.object({ id: ID, presentIds: z.array(ID).max(5000) }))
+      .mutation(async ({ ctx, input }) => {
+        const { lesson, students } = await lessonRoster(ctx.user, input.id);
+        if (lesson.startsAt.getTime() > Date.now())
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "Dərs hələ başlamayıb",
+          });
+        const roster = students.map(s => s.id);
+        const present = new Set(input.presentIds);
+        await saveAttendance(
+          input.id,
+          roster,
+          roster.filter(id => present.has(id))
+        );
+        return { success: true } as const;
+      }),
   }),
 });
 export type AppRouter = typeof appRouter;

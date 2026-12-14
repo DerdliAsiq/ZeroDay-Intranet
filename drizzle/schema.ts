@@ -80,6 +80,16 @@ export const lessons = pgTable("lessons", {
   createdBy: integer("createdBy").notNull().references(() => users.id, { onDelete: "cascade" }),
 });
 
+// coming: tələbənin "gələcəyəm" işarəsi; present: mentorun yoklaması (null = aparılmayıb).
+export const lessonAttendance = pgTable("lesson_attendance", {
+  lessonId: integer("lessonId").notNull().references(() => lessons.id, { onDelete: "cascade" }),
+  studentId: integer("studentId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  coming: boolean("coming").default(false).notNull(),
+  present: boolean("present"),
+}, (table) => ({
+  pk: primaryKey({ columns: [table.lessonId, table.studentId] }),
+}));
+
 export const examStatusEnum = pgEnum("exam_status", ["draft", "active", "closed"]);
 export const examQuestionTypeEnum = pgEnum("exam_question_type", ["single", "multiple", "true_false"]);
 export const examAttemptStatusEnum = pgEnum("exam_attempt_status", ["in_progress", "finished"]);

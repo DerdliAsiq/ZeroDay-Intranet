@@ -24,6 +24,7 @@ import {
   examAttempts,
   examQuestions,
   exams,
+  lessonAttendance,
   lessons,
   specialties,
   submissions,
@@ -601,10 +602,86 @@ export async function setLessonStatus(
   return db.update(lessons).set({ status }).where(eq(lessons.id, id));
 }
 
+// Yoklaması olan dərs silinmir (false qaytarır): davamiyyət tarixçəsi itməsin.
 export async function deleteLesson(id: number) {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
-  return db.delete(lessons).where(eq(lessons.id, id));
+  const rows = await db
+    .delete(lessons)
+    .where(
+      and(
+        eq(lessons.id, id),
+        sql`not exists (select 1 from ${lessonAttendance} where ${lessonAttendance.lessonId} = ${id} and ${lessonAttendance.present} is not null)`
+      )
+    )
+    .returning({ id: lessons.id });
+  return rows.length > 0;
+}
+
+export async function listAttendanceForStudent(studentId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db
+    .select({
+      lessonId: lessonAttendance.lessonId,
+      coming: lessonAttendance.coming,
+      present: lessonAttendance.present,
+    })
+    .from(lessonAttendance)
+    .where(eq(lessonAttendance.studentId, studentId));
+}
+
+export async function listLessonAttendance(lessonId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db
+    .select({
+      studentId: lessonAttendance.studentId,
+      coming: lessonAttendance.coming,
+      present: lessonAttendance.present,
+    })
+    .from(lessonAttendance)
+    .where(eq(lessonAttendance.lessonId, lessonId));
+}
+
+export async function setAttendanceComing(
+  lessonId: number,
+  studentId: number,
+  coming: boolean
+) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  await db
+    .insert(lessonAttendance)
+    .values({ lessonId, studentId, coming })
+    .onConflictDoUpdate({
+      target: [lessonAttendance.lessonId, lessonAttendance.studentId],
+      set: { coming },
+    });
+}
+
+export async function saveAttendance(
+  lessonId: number,
+  studentIds: number[],
+  presentIds: number[]
+) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  if (studentIds.length === 0) return;
+  const present = new Set(presentIds);
+  await db
+    .insert(lessonAttendance)
+    .values(
+      studentIds.map(studentId => ({
+        lessonId,
+        studentId,
+        present: present.has(studentId),
+      }))
+    )
+    .onConflictDoUpdate({
+      target: [lessonAttendance.lessonId, lessonAttendance.studentId],
+      set: { present: sql`excluded."present"` },
+    });
 }
 
 export async function createLesson(v: InsertLesson) {

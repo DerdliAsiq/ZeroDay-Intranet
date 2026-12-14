@@ -1,6 +1,9 @@
 import { useState } from "react";
-import { CalendarDays, Plus } from "lucide-react";
+import { CalendarDays, CalendarPlus, Check, Plus } from "lucide-react";
 import { toast } from "sonner";
+import AttendanceDialog, {
+  type AttendanceLesson,
+} from "@/components/AttendanceDialog";
 import ConfirmButton from "@/components/ConfirmButton";
 import { Badge, Card } from "@/components/Panel";
 import { localInputToIso, splitLessons } from "@/lib/dates";
@@ -12,6 +15,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { formatDateTime, formatTime } from "@/lib/dates";
+import { lessonIcs } from "@/lib/ics";
 import { trpc } from "@/lib/trpc";
 import { DashFallback, useRefreshLists, type PageProps } from "./shared";
 
@@ -24,6 +28,17 @@ const EMPTY_LESSON = {
   endsAt: "",
   specialtyId: null as number | null,
 };
+
+function downloadIcs(lesson: Parameters<typeof lessonIcs>[0]) {
+  const url = URL.createObjectURL(
+    new Blob([lessonIcs(lesson)], { type: "text/calendar;charset=utf-8" })
+  );
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `ders-${lesson.id}.ics`;
+  link.click();
+  URL.revokeObjectURL(url);
+}
 
 export default function Schedule({ isStaff, isAdmin }: PageProps) {
   const dash = trpc.dashboard.useQuery();
@@ -59,6 +74,17 @@ export default function Schedule({ isStaff, isAdmin }: PageProps) {
     },
     onError: e => toast.error(e.message),
   });
+
+  const [rollLesson, setRollLesson] = useState<AttendanceLesson | null>(null);
+  const utils = trpc.useUtils();
+  const myAttendance = trpc.lessons.myAttendance.useQuery(undefined, {
+    enabled: !isStaff,
+  });
+  const rsvp = trpc.lessons.rsvp.useMutation({
+    onSuccess: () => utils.lessons.myAttendance.invalidate(),
+    onError: e => toast.error(e.message),
+  });
+  const mine = new Map((myAttendance.data ?? []).map(m => [m.lessonId, m]));
 
   if (!dash.data) return <DashFallback dash={dash} />;
   const data = dash.data;
@@ -103,8 +129,33 @@ export default function Schedule({ isStaff, isAdmin }: PageProps) {
             <div className="mt-5 border-t border-slate-100 pt-4 text-sm font-semibold">
               {formatDateTime(l.startsAt)} → {formatTime(l.endsAt)}
             </div>
+            <div className="mt-4 flex flex-wrap gap-2">
+              {!isStaff && new Date(l.startsAt).getTime() > Date.now() && (
+                <button
+                  className={mine.get(l.id)?.coming ? "primary" : "secondary"}
+                  aria-pressed={mine.get(l.id)?.coming ?? false}
+                  disabled={rsvp.isPending || !myAttendance.data}
+                  onClick={() =>
+                    rsvp.mutate({
+                      id: l.id,
+                      coming: !mine.get(l.id)?.coming,
+                    })
+                  }
+                >
+                  {mine.get(l.id)?.coming && <Check size={16} />}
+                  Gələcəyəm
+                </button>
+              )}
+              <button className="secondary" onClick={() => downloadIcs(l)}>
+                <CalendarPlus size={16} />
+                Təqvimə əlavə et
+              </button>
+            </div>
             {isStaff && (
-              <div className="mt-4 flex gap-2">
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button className="secondary" onClick={() => setRollLesson(l)}>
+                  Yoklama
+                </button>
                 <button
                   onClick={() =>
                     setLessonStatus.mutate({ id: l.id, status: "archived" })
@@ -246,8 +297,21 @@ export default function Schedule({ isStaff, isAdmin }: PageProps) {
                     {formatDateTime(l.startsAt)}, {l.instructor}
                   </p>
                 </div>
+                {!isStaff && mine.get(l.id)?.present != null && (
+                  <Badge tone={mine.get(l.id)?.present ? "green" : "amber"}>
+                    {mine.get(l.id)?.present
+                      ? "İştirak etmisiniz"
+                      : "İştirak etməmisiniz"}
+                  </Badge>
+                )}
                 {isStaff && (
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      className="secondary bg-white"
+                      onClick={() => setRollLesson(l)}
+                    >
+                      Yoklama
+                    </button>
                     <button
                       onClick={() =>
                         setLessonStatus.mutate({ id: l.id, status: "archived" })
@@ -290,6 +354,7 @@ export default function Schedule({ isStaff, isAdmin }: PageProps) {
                 id: number;
                 title: string;
                 status: string;
+                startsAt: Date | string;
               }[]
             )
               .filter(l => l.status === "archived")
@@ -299,7 +364,13 @@ export default function Schedule({ isStaff, isAdmin }: PageProps) {
                   className="flex items-center justify-between rounded-xl bg-slate-50 p-4"
                 >
                   <p className="font-semibold">{l.title}</p>
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      className="secondary bg-white"
+                      onClick={() => setRollLesson(l)}
+                    >
+                      Yoklama
+                    </button>
                     <button
                       onClick={() =>
                         setLessonStatus.mutate({ id: l.id, status: "active" })
@@ -323,6 +394,12 @@ export default function Schedule({ isStaff, isAdmin }: PageProps) {
               ))}
           </div>
         </Card>
+      )}
+      {isStaff && (
+        <AttendanceDialog
+          lesson={rollLesson}
+          onClose={() => setRollLesson(null)}
+        />
       )}
     </section>
   );

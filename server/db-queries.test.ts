@@ -2,12 +2,14 @@ import pg from "pg";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   dashboardStats,
+  deleteLesson,
   deleteUserCascade,
   finalizeAttempt,
   getDb,
   getSubmissionById,
   listLessons,
   listSubmissions,
+  saveAttendance,
 } from "./db";
 
 // Baza yoxdur: pg.Pool-un query/connect metodları tutulur və yaradılan SQL yoxlanılır.
@@ -105,5 +107,25 @@ describe("db sorğuları", () => {
     await getSubmissionById(1, true);
     expect(sqls[0]).not.toContain('"fileData"');
     expect(sqls[1]).toContain('"fileData"');
+  });
+
+  it("yoklama bir sorğuda yazılır və 'gələcəyəm' işarəsinə toxunmur", async () => {
+    await saveAttendance(5, [2, 3], [3]);
+    expect(sqls).toHaveLength(1);
+    expect(sqls[0]).toContain('on conflict ("lessonId","studentId")');
+    expect(sqls[0]).toContain('"present" = excluded."present"');
+    expect(sqls[0]).not.toContain('"coming" = ');
+  });
+
+  it("boş siyahıda yoklama sorğusu göndərilmir", async () => {
+    await saveAttendance(5, [], []);
+    expect(sqls).toHaveLength(0);
+  });
+
+  it("yoklaması olan dərs bir sorğuda qorunur", async () => {
+    expect(await deleteLesson(5)).toBe(false);
+    expect(sqls).toHaveLength(1);
+    expect(sqls[0]).toContain("not exists");
+    expect(sqls[0]).toContain('"present" is not null');
   });
 });

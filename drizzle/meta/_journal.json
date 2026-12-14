@@ -71,6 +71,13 @@
       "when": 1795997551276,
       "tag": "0009_lively_fixer",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797284701173,
+      "tag": "0010_exotic_doctor_octopus",
+      "breakpoints": true
     }
   ]
 }

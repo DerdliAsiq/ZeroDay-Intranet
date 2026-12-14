@@ -134,6 +134,8 @@ describe("db sorğuları", () => {
     await studentProgress(2, [7], [7]);
     const missed = sqls.find(q => q.includes("not exists"))!;
     expect(missed).toContain('"dueAt" < now()');
+    // Sütunlar cədvəl adı ilə olmalıdır: yoxsa "id" submissions.id kimi oxunar.
+    expect(missed).toContain('"submissions"."taskId" = "tasks"."id"');
     expect(missed).toContain('"assigneeIds"');
     expect(missed).toContain('"createdAt" from "users"');
     // Mentor görünüşü: hər üç sorğu ixtisasla məhdudlaşır.

@@ -115,6 +115,17 @@ describe("denetim jurnalı", () => {
     spy.mockRestore();
   });
 
+  it("sxemdən kənar böyük mətn və obyekt jurnala düşmür", async () => {
+    // Girişi yoxlamadan əvvəl oxuyuruq: artıq açarlar prosedura keçir, amma jurnalı doldurmamalıdır.
+    await call(3, "mentor").resources.remove({
+      id: 4,
+      title: "x".repeat(5000),
+      role: { a: 1 },
+      scores: ["y".repeat(5000)],
+    } as never);
+    expect(entries()[0].detail).toEqual({ id: 4 });
+  });
+
   it("jurnalı yalnız admin oxuyur", async () => {
     await call(1, "admin").audit.list();
     expect(db.listAuditLog).toHaveBeenCalled();

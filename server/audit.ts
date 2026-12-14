@@ -30,6 +30,16 @@ const IGNORED = new Set(["exams.parseWord"]);
 
 type Input = Record<string, unknown>;
 
+// Giriş hələ yoxlanmayıb (sxemdən kənar açar da buradadır): yalnız kiçik, sadə dəyər yazılır.
+// shortcut: icazəli adda artıq açar istifadəçinin öz qeydində görünə bilər; lazım olsa,
+// hər əməliyyat üçün ayrıca sahə siyahısı.
+const isSmall = (v: unknown) =>
+  v === null ||
+  typeof v === "number" ||
+  typeof v === "boolean" ||
+  (typeof v === "string" && v.length <= 240) ||
+  (Array.isArray(v) && v.length <= 5000 && v.every(Number.isFinite));
+
 // Silinməzdən əvvəl oxunur ki, jurnalda nömrə yox, ad qalsın.
 async function targetName(path: string, input: Input) {
   const [group] = path.split(".");
@@ -70,10 +80,7 @@ export async function prepareAudit(
     rawInput && typeof rawInput === "object" ? rawInput : {}
   ) as Input;
   const detail = Object.fromEntries(
-    SAFE_FIELDS.filter(key => input[key] !== undefined).map(key => [
-      key,
-      input[key],
-    ])
+    SAFE_FIELDS.filter(key => isSmall(input[key])).map(key => [key, input[key]])
   );
   let target: string | null = null;
   try {

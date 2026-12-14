@@ -15,6 +15,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import {
   ExamAnswerValue,
   InsertExam,
+  auditLog,
   InsertExamQuestion,
   InsertLesson,
   InsertResource,
@@ -869,6 +870,23 @@ export async function deleteResource(id: number) {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
   await db.delete(resources).where(eq(resources.id, id));
+}
+
+export async function createAuditEntry(v: typeof auditLog.$inferInsert) {
+  const db = await getDb();
+  if (!db) return;
+  await db.insert(auditLog).values(v);
+}
+
+export async function listAuditLog(limit = DEFAULT_LIST_LIMIT, offset = 0) {
+  const db = await getDb();
+  if (!db) return [];
+  return db
+    .select()
+    .from(auditLog)
+    .orderBy(desc(auditLog.id))
+    .limit(limit)
+    .offset(offset);
 }
 
 // Təsdiqlənmiş tələbə sayı. undefined = hamısı, [] = heç kim. Bir neçə ixtisaslı tələbə bir dəfə sayılır.

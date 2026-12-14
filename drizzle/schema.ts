@@ -109,6 +109,18 @@ export const resources = pgTable("resources", {
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 });
 
+// Heyət əməliyyatlarının jurnalı. actorId-də xarici açar yoxdur: istifadəçi silinsə də qeyd qalır.
+export const auditLog = pgTable("audit_log", {
+  id: serial("id").primaryKey(),
+  actorId: integer("actorId").notNull(),
+  actorName: text("actorName").notNull(),
+  action: varchar("action", { length: 80 }).notNull(),
+  target: text("target"),
+  detail: jsonb("detail").$type<Record<string, unknown>>().notNull(),
+  ip: varchar("ip", { length: 64 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
 export const examStatusEnum = pgEnum("exam_status", ["draft", "active", "closed"]);
 export const examQuestionTypeEnum = pgEnum("exam_question_type", ["single", "multiple", "true_false"]);
 export const examAttemptStatusEnum = pgEnum("exam_attempt_status", ["in_progress", "finished"]);

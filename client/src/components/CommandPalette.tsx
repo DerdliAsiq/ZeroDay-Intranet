@@ -94,6 +94,12 @@ export default function CommandPalette({
             icon: Users,
             keywords: "istifadəçi ixtisas onay",
           },
+          {
+            tab: "audit" as TabId,
+            label: "Əməliyyat jurnalı",
+            icon: Users,
+            keywords: "jurnal tarixçə kim nə",
+          },
         ]
       : []),
     {

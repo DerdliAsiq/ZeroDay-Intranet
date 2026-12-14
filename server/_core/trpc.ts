@@ -3,6 +3,7 @@ import { initTRPC, TRPCError } from "@trpc/server";
 import superjson from "superjson";
 import { ZodError } from "zod";
 import type { TrpcContext } from "./context";
+import { prepareAudit } from "../audit";
 
 const FRIENDLY_INPUT_MESSAGES: Record<string, string> = {
   email: "Düzgün email ünvanı daxil edin",
@@ -65,7 +66,23 @@ const requireUser = t.middleware(async opts => {
   });
 });
 
-export const protectedProcedure = t.procedure.use(requireUser);
+// Heyətin (admin, mentor) hər uğurlu dəyişikliyi jurnala yazılır.
+const auditStaff = t.middleware(async opts => {
+  const { user, req } = opts.ctx;
+  if (opts.type !== "mutation" || !user || user.role === "student")
+    return opts.next();
+  const record = await prepareAudit(
+    opts.path,
+    await opts.getRawInput(),
+    user,
+    req.ip
+  );
+  const result = await opts.next();
+  if (result.ok) await record();
+  return result;
+});
+
+export const protectedProcedure = t.procedure.use(requireUser).use(auditStaff);
 
 export const adminProcedure = t.procedure.use(
   t.middleware(async opts => {
@@ -82,7 +99,7 @@ export const adminProcedure = t.procedure.use(
       },
     });
   }),
-);
+).use(auditStaff);
 
 export const mentorProcedure = t.procedure.use(
   t.middleware(async opts => {
@@ -99,4 +116,4 @@ export const mentorProcedure = t.procedure.use(
       },
     });
   }),
-);
+).use(auditStaff);

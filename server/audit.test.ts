@@ -1,0 +1,125 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("./db", async importOriginal => {
+  const mod = await importOriginal<typeof import("./db")>();
+  return {
+    ...mod,
+    createAuditEntry: vi.fn(),
+    listAuditLog: vi.fn(async () => []),
+    getUserById: vi.fn(),
+    getUserByEmail: vi.fn(async () => undefined),
+    createUser: vi.fn(async (v: unknown) => v),
+    deleteUserCascade: vi.fn(),
+    getResourceById: vi.fn(),
+    deleteResource: vi.fn(),
+    createResource: vi.fn(),
+    countPendingResources: vi.fn(async () => 0),
+    getUserSpecialtyIds: vi.fn(async () => [7]),
+    listSpecialties: vi.fn(async () => []),
+  };
+});
+
+import { appRouter } from "./routers";
+import type { TrpcContext } from "./_core/context";
+import * as db from "./db";
+
+type Role = "admin" | "mentor" | "student";
+const call = (id: number, role: Role) =>
+  appRouter.createCaller({
+    user: {
+      id,
+      role,
+      name: `${role}${id}`,
+      status: "approved",
+    } as NonNullable<TrpcContext["user"]>,
+    req: { headers: {}, ip: "1.2.3.4" } as TrpcContext["req"],
+    res: {} as TrpcContext["res"],
+  });
+const entries = () => vi.mocked(db.createAuditEntry).mock.calls.map(c => c[0]);
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(db.getUserById).mockResolvedValue({
+    id: 9,
+    name: "Tural Həsənov",
+  } as never);
+  vi.mocked(db.getResourceById).mockResolvedValue({
+    id: 4,
+    title: "OWASP",
+    specialtyId: 7,
+    createdBy: 3,
+  } as never);
+});
+
+describe("denetim jurnalı", () => {
+  it("kim, nə, haradan — şifrə jurnala düşmür", async () => {
+    await call(1, "admin").admin.createUser({
+      name: "Yeni Üzv",
+      username: "yeniuzv",
+      password: "Gizli-Şifrə-123a",
+      role: "mentor",
+    });
+    expect(entries()).toEqual([
+      {
+        actorId: 1,
+        actorName: "admin1",
+        action: "admin.createUser",
+        target: null,
+        detail: { name: "Yeni Üzv", role: "mentor" },
+        ip: "1.2.3.4",
+      },
+    ]);
+    expect(JSON.stringify(entries())).not.toContain("Gizli");
+  });
+
+  it("silinən istifadəçinin adı silinmədən əvvəl yazılır", async () => {
+    vi.mocked(db.deleteUserCascade).mockImplementation(async () => {
+      vi.mocked(db.getUserById).mockResolvedValue(undefined as never);
+    });
+    await call(1, "admin").admin.deleteUser({ id: 9 });
+    expect(entries()[0]).toMatchObject({
+      action: "admin.deleteUser",
+      target: "Tural Həsənov",
+      detail: { id: 9 },
+    });
+  });
+
+  it("mentorun protected ucdakı əməliyyatı da yazılır", async () => {
+    await call(3, "mentor").resources.remove({ id: 4 });
+    expect(entries()[0]).toMatchObject({
+      actorId: 3,
+      action: "resources.remove",
+      target: "OWASP",
+    });
+  });
+
+  it("tələbə əməliyyatı, sorğu və rədd edilən əməliyyat yazılmır", async () => {
+    await call(2, "student").resources.create({
+      title: "Link",
+      url: "https://example.org",
+    });
+    await call(1, "admin").resources.list();
+    await expect(
+      call(1, "admin").admin.deleteUser({ id: 1 })
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    expect(entries()).toEqual([]);
+  });
+
+  it("jurnal yazılmasa da əməliyyat uğurlu olur", async () => {
+    vi.mocked(db.createAuditEntry).mockRejectedValueOnce(new Error("db"));
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    await expect(
+      call(3, "mentor").resources.remove({ id: 4 })
+    ).resolves.toEqual({ success: true });
+    expect(spy).toHaveBeenCalled();
+    spy.mockRestore();
+  });
+
+  it("jurnalı yalnız admin oxuyur", async () => {
+    await call(1, "admin").audit.list();
+    expect(db.listAuditLog).toHaveBeenCalled();
+    await expect(call(3, "mentor").audit.list()).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
+  });
+});

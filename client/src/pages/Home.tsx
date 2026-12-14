@@ -11,6 +11,7 @@ import {
   X,
   KeyRound,
   FileCheck2,
+  History,
   Library,
   Moon,
   Sun,
@@ -29,6 +30,7 @@ import type { PageProps, TabId } from "./app/shared";
 
 // Hər kəsə lazım olmayan hissələr ayrıca yüklənir (tələbə admin/mentor kodunu yükləmir).
 const Manage = lazy(() => import("./app/Manage"));
+const Audit = lazy(() => import("./app/Audit"));
 const AdminUsers = lazy(() => import("@/components/AdminUsers"));
 const ExamsStaff = lazy(() => import("@/components/exams/ExamsStaff"));
 const ExamsStudent = lazy(() => import("@/components/exams/ExamsStudent"));
@@ -44,6 +46,7 @@ const SLUGS: Record<TabId, string> = {
   resources: "resurslar",
   manage: "idareetme",
   users: "istifadeciler",
+  audit: "jurnal",
   account: "hesab",
 };
 const BY_SLUG = Object.fromEntries(
@@ -66,6 +69,7 @@ const titles: Record<TabId, string> = {
   resources: "Resurslar",
   manage: "Qiymətləndirmə",
   users: "İstifadəçilər",
+  audit: "Əməliyyat jurnalı",
   account: "Hesab",
 };
 
@@ -108,7 +112,12 @@ export default function Home() {
   const isAdmin = user?.role === "admin";
   const isStaff = user?.role === "admin" || user?.role === "mentor";
   const allowed = (t: TabId | undefined): t is TabId =>
-    !!t && (t === "manage" ? isStaff : t === "users" ? isAdmin : true);
+    !!t &&
+    (t === "manage"
+      ? isStaff
+      : t === "users" || t === "audit"
+        ? isAdmin
+        : true);
   const requested = BY_SLUG[route.slug];
   const tab: TabId = allowed(requested) ? requested : "overview";
   const param = tab === requested ? route.param : null;
@@ -215,6 +224,19 @@ export default function Home() {
               İstifadəçilər
             </button>
           )}
+          {isAdmin && (
+            <button
+              aria-current={tab === "audit" ? "page" : undefined}
+              onClick={() => {
+                setTab("audit");
+                setOpen(false);
+              }}
+              className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm transition ${tab === "audit" ? "bg-emerald-400 font-semibold text-slate-950" : "text-slate-400 hover:bg-slate-900 hover:text-white"}`}
+            >
+              <History size={18} />
+              Jurnal
+            </button>
+          )}
           <button
             aria-current={tab === "account" ? "page" : undefined}
             onClick={() => {
@@ -307,6 +329,7 @@ export default function Home() {
                 <ExamsStudent activeExamId={examParam} onOpen={openExam} />
               ))}
             {tab === "users" && isAdmin && <AdminUsers />}
+            {tab === "audit" && isAdmin && <Audit />}
             {tab === "account" && <Account />}
           </Suspense>
         </main>

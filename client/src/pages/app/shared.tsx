@@ -11,6 +11,7 @@ export type TabId =
   | "resources"
   | "manage"
   | "users"
+  | "audit"
   | "account";
 
 export type PageProps = {

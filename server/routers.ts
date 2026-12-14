@@ -36,6 +36,7 @@ import {
   createResource,
   deleteResource,
   getResourceById,
+  listAuditLog,
   listResources,
   bumpSessionVersion,
   countPendingSubmissionsByTask,
@@ -1045,6 +1046,11 @@ export const appRouter = router({
       }),
   }),
   exams: examRouter,
+  audit: router({
+    list: adminProcedure
+      .input(pageInput)
+      .query(({ input }) => listAuditLog(input?.limit, input?.offset)),
+  }),
   resources: router({
     list: protectedProcedure.query(async ({ ctx }) =>
       listResources(

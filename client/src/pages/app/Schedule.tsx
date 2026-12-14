@@ -37,7 +37,8 @@ function downloadIcs(lesson: Parameters<typeof lessonIcs>[0]) {
   link.href = url;
   link.download = `ders-${lesson.id}.ics`;
   link.click();
-  URL.revokeObjectURL(url);
+  // Dərhal ləğv etsək, bəzi brauzerlərdə yükləmə başlamadan kəsilir.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 export default function Schedule({ isStaff, isAdmin }: PageProps) {

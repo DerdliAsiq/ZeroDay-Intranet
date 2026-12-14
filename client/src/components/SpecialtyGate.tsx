@@ -1,5 +1,10 @@
 import { GraduationCap, LogOut } from "lucide-react";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import SpecialtyChooser from "@/components/SpecialtyChooser";
 import { trpc } from "@/lib/trpc";
 
@@ -21,10 +26,12 @@ export default function SpecialtyGate({ onLogout }: { onLogout: () => void }) {
           <GraduationCap size={22} />
         </div>
         <div>
-          <DialogTitle className="text-lg font-bold">Xoş gəldin! İxtisasını seç</DialogTitle>
+          <DialogTitle className="text-lg font-bold">
+            Xoş gəldin! İxtisasını seç
+          </DialogTitle>
           <DialogDescription className="mt-1 text-sm text-slate-500">
-            Davam etmək üçün ən azı bir ixtisasa qoşulmalısan. Tapşırıqlar, dərslər və
-            imtahanlar seçdiyin ixtisasa görə göstərilir.
+            Davam etmək üçün ən azı bir ixtisasa qoşulmalısan. Tapşırıqlar,
+            dərslər və imtahanlar seçdiyin ixtisasa görə göstərilir.
           </DialogDescription>
         </div>
         <SpecialtyChooser showMine={false} />

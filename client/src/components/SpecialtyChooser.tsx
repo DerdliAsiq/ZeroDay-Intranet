@@ -5,7 +5,11 @@ import { trpc } from "@/lib/trpc";
 
 // Tələbə ixtisasa özü qoşulur, amma çıxa bilmir — ixtisası yalnız admin silə bilər.
 // Hesab səhifəsində və ixtisassız tələbəyə göstərilən bloklayıcı pəncərədə istifadə olunur.
-export default function SpecialtyChooser({ showMine = true }: { showMine?: boolean }) {
+export default function SpecialtyChooser({
+  showMine = true,
+}: {
+  showMine?: boolean;
+}) {
   const utils = trpc.useUtils();
   const available = trpc.specialties.available.useQuery();
   const join = trpc.specialties.join.useMutation({
@@ -43,7 +47,9 @@ export default function SpecialtyChooser({ showMine = true }: { showMine?: boole
               </span>
             ))
           ) : (
-            <span className="text-sm text-slate-400">Hələ ixtisas seçməmisiniz.</span>
+            <span className="text-sm text-slate-400">
+              Hələ ixtisas seçməmisiniz.
+            </span>
           )}
         </div>
       )}
@@ -70,7 +76,9 @@ export default function SpecialtyChooser({ showMine = true }: { showMine?: boole
         </div>
       )}
       {data.canJoin && others.length === 0 && mine.length > 0 && (
-        <p className="mt-4 text-xs text-slate-400">Bütün ixtisaslara qoşulmusunuz.</p>
+        <p className="mt-4 text-xs text-slate-400">
+          Bütün ixtisaslara qoşulmusunuz.
+        </p>
       )}
     </div>
   );

@@ -43,8 +43,9 @@ export function requestIdentifier(body: unknown): string {
   return typeof value === "string" ? value.toLowerCase().trim() : "";
 }
 
-// Batch isteğinde login/register yasak: tek HTTP isteğine çok sayıda deneme sığdırılıp
+// Şifre denenen çağrılar batch içinde yasak: tek HTTP isteğine çok sayıda deneme sığdırılıp
 // rate-limit'in aşılmasını engeller (limiter HTTP isteği başına sayar).
+const SINGLE_ONLY = new Set([...Array.from(AUTH_PROCEDURES), "exams.start"]);
 export function rejectBatchedAuth(
   req: Request,
   res: Response,
@@ -52,12 +53,8 @@ export function rejectBatchedAuth(
 ) {
   // tRPC batch'teki çağrı sayısını path'ten alır ("a,b,c"); tek prosedürlü batch zararsızdır.
   const names = procedureNames(req.path);
-  if (names.length > 1 && names.some(n => AUTH_PROCEDURES.has(n))) {
-    res
-      .status(400)
-      .json({
-        error: "Giriş/qeydiyyat sorğusu toplu (batch) göndərilə bilməz.",
-      });
+  if (names.length > 1 && names.some(n => SINGLE_ONLY.has(n))) {
+    res.status(400).json({ error: "Bu sorğu toplu (batch) göndərilə bilməz." });
     return;
   }
   next();

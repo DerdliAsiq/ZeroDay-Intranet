@@ -248,7 +248,10 @@ export default function AdminUsers() {
                 onConfirm={() => removeSpecialty.mutate({ id: s.id })}
                 className="danger"
                 armedClassName="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-bold text-white"
-                pending={removeSpecialty.isPending}
+                pending={
+                  removeSpecialty.isPending &&
+                  removeSpecialty.variables?.id === s.id
+                }
               >
                 Sil
               </ConfirmButton>
@@ -524,7 +527,9 @@ export default function AdminUsers() {
                         onConfirm={() => remove.mutate({ id: u.id })}
                         className="danger"
                         armedClassName="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-bold text-white"
-                        pending={remove.isPending}
+                        pending={
+                          remove.isPending && remove.variables?.id === u.id
+                        }
                         confirmText="Bəli, silinsin (tapşırıq və imtahanları sizə keçir)"
                       >
                         Sil

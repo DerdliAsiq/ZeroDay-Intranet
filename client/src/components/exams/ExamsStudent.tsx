@@ -6,6 +6,7 @@ import type { AppRouter } from "../../../../server/routers";
 import ConfirmButton from "@/components/ConfirmButton";
 import { Badge, Card, PageSkeleton } from "@/components/Panel";
 import { formatDateTime } from "@/lib/dates";
+import { createLatestQueue } from "@/lib/latestQueue";
 import { trpc } from "@/lib/trpc";
 
 type Outputs = inferRouterOutputs<AppRouter>["exams"];
@@ -40,6 +41,11 @@ function formatRemaining(ms: number) {
 }
 
 type SaveState = "saving" | "saved" | "error";
+type AnswerInput = {
+  examId: number;
+  questionId: number;
+  answer: { choices: number[] };
+};
 
 function ExamRunner({
   examId,
@@ -74,6 +80,34 @@ function ExamRunner({
 
   const data = attempt.data;
   const inProgress = data?.status === "in_progress";
+
+  // Bir sualın cavabları sırayla gedir: örtüşən sorğular köhnə seçimi yenisinin üstünə yaza bilirdi.
+  const [queue] = useState(
+    (): ReturnType<typeof createLatestQueue<AnswerInput>> =>
+      createLatestQueue<AnswerInput>(async (key, input) => {
+        const q = String(input.questionId);
+        try {
+          await save.mutateAsync(input);
+          if (!queue.pending(key)) setSaveState(s => ({ ...s, [q]: "saved" }));
+        } catch (e) {
+          const err = e as { message: string; data?: { code?: string } | null };
+          setSaveState(s => ({ ...s, [q]: "error" }));
+          toast.error(err.message);
+          if (err.data?.code === "BAD_REQUEST") attempt.refetch();
+        }
+      })
+  );
+  const [flushing, setFlushing] = useState(false);
+  const submitting = flushing || submit.isPending;
+  // Təhvildən əvvəl yoldakı cavabları gözləyirik; ən çox 3 saniyə ki, ilişən sorğu təhvili saxlamasın.
+  const flushAndSubmit = async () => {
+    setFlushing(true);
+    await Promise.race([
+      queue.idle(),
+      new Promise(r => window.setTimeout(r, 3000)),
+    ]);
+    submit.mutate({ examId }, { onSettled: () => setFlushing(false) });
+  };
 
   useEffect(() => {
     if (!data) return;
@@ -111,7 +145,7 @@ function ExamRunner({
     if (inProgress && remaining <= 0 && !autoSubmitted.current) {
       autoSubmitted.current = true;
       toast.info("Vaxt bitdi — cavablarınız təhvil verilir");
-      submit.mutate({ examId });
+      flushAndSubmit();
     }
   }, [inProgress, remaining, examId, submit]);
 
@@ -159,17 +193,11 @@ function ExamRunner({
         : [index];
     setAnswers(a => ({ ...a, [key]: next }));
     setSaveState(s => ({ ...s, [key]: "saving" }));
-    save.mutate(
-      { examId, questionId, answer: { choices: next } },
-      {
-        onSuccess: () => setSaveState(s => ({ ...s, [key]: "saved" })),
-        onError: e => {
-          setSaveState(s => ({ ...s, [key]: "error" }));
-          toast.error(e.message);
-          if (e.data?.code === "BAD_REQUEST") attempt.refetch();
-        },
-      }
-    );
+    queue.push(`${examId}:${questionId}`, {
+      examId,
+      questionId,
+      answer: { choices: next },
+    });
   };
 
   const answered = d.questions.filter(
@@ -180,7 +208,7 @@ function ExamRunner({
 
   return (
     <div className="space-y-6">
-      <div className="sticky top-16 md:top-20 z-10-mx-1 rounded-2xl border border-slate-200 bg-white/95 p-4 shadow-sm backdrop-blur">
+      <div className="sticky top-16 z-10 -mx-1 md:top-20 rounded-2xl border border-slate-200 bg-white/95 p-4 shadow-sm backdrop-blur">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="font-bold">{d.exam.title}</p>
@@ -204,8 +232,8 @@ function ExamRunner({
                   : "Bəli, təhvil ver"
               }
               pendingText="Təhvil verilir..."
-              pending={submit.isPending}
-              onConfirm={() => submit.mutate({ examId })}
+              pending={submitting}
+              onConfirm={flushAndSubmit}
             >
               Təhvil ver
             </ConfirmButton>
@@ -278,6 +306,7 @@ function ExamRunner({
                       name={`q-${q.id}`}
                       className="mt-0.5"
                       checked={selected}
+                      disabled={submitting}
                       onChange={() => choose(q.id, q.type, o.index)}
                     />
                     <span>
@@ -431,7 +460,11 @@ export default function ExamsStudent({
                       setCodes(c => ({ ...c, [e.id]: ev.target.value }))
                     }
                     onKeyDown={ev => {
-                      if (ev.key === "Enter" && (codes[e.id] ?? "").trim())
+                      if (
+                        ev.key === "Enter" &&
+                        !start.isPending &&
+                        (codes[e.id] ?? "").trim()
+                      )
                         start.mutate({ examId: e.id, code: codes[e.id] });
                     }}
                   />

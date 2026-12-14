@@ -11,13 +11,13 @@ const queryClient = new QueryClient();
 const fetchWithCredentials: typeof globalThis.fetch = (input, init) =>
   globalThis.fetch(input, { ...(init ?? {}), credentials: "include" });
 
-// Sunucu login/register'ı batch içinde reddeder; bu çağrılar tekil gönderilir.
-const AUTH_PATHS = new Set(["auth.login", "auth.register"]);
+// Sunucu bu çağrıları batch içinde reddeder (rateLimit.ts); tekil gönderilirler.
+const SINGLE_PATHS = new Set(["auth.login", "auth.register", "exams.start"]);
 
 const trpcClient = trpc.createClient({
   links: [
     splitLink({
-      condition: op => AUTH_PATHS.has(op.path),
+      condition: op => SINGLE_PATHS.has(op.path),
       true: httpLink({
         url: "/api/trpc",
         transformer: superjson,

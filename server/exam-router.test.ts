@@ -182,6 +182,20 @@ describe("imtahan router", () => {
     expect(createAttempt).not.toHaveBeenCalled();
   });
 
+  it("eyni anda göndərilən yanlış şifrələr də 5 cəhddən sonra dayanır", async () => {
+    const caller = appRouter.createCaller(ctx("student", 7));
+    const results = await Promise.allSettled(
+      Array.from({ length: 12 }, () =>
+        caller.exams.start({ examId: 1, code: "yanlis" })
+      )
+    );
+    const codes = results.map(r =>
+      r.status === "rejected" ? r.reason.code : "OK"
+    );
+    expect(codes.filter(c => c === "UNAUTHORIZED")).toHaveLength(5);
+    expect(codes.filter(c => c === "TOO_MANY_REQUESTS")).toHaveLength(7);
+  });
+
   it("düzgün şifrə cəhd açır; son vaxt ümumi bitmə saatını keçmir", async () => {
     const closesAt = new Date(Date.now() + 10 * 60_000);
     vi.mocked(getExamById).mockResolvedValue(exam({ closesAt }) as never);
@@ -245,13 +259,11 @@ describe("imtahan router", () => {
       attempt({ deadlineAt: new Date(Date.now() - 60_000) }) as never
     );
     await expect(
-      appRouter
-        .createCaller(ctx("student", 7))
-        .exams.saveAnswer({
-          examId: 1,
-          questionId: 11,
-          answer: { choices: [1] },
-        })
+      appRouter.createCaller(ctx("student", 7)).exams.saveAnswer({
+        examId: 1,
+        questionId: 11,
+        answer: { choices: [1] },
+      })
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
     expect(upsertExamAnswer).not.toHaveBeenCalled();
     expect(finalizeAttempt).toHaveBeenCalledWith(

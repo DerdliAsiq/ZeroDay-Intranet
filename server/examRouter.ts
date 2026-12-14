@@ -542,8 +542,10 @@ export const examRouter = router({
           code: "BAD_REQUEST",
           message: "İmtahan şifrəsi təyin edilməyib",
         });
+      // Cəhd şifrə yoxlanmazdan ƏVVƏL sayılır: kilid yoxlaması ilə sayğac arasında await olsa,
+      // eyni anda gələn sorğuların hamısı kilidi keçir. Düzgün şifrədə sayğac sıfırlanır.
+      const left = recordExamCodeFailure(exam.id, ctx.user.id, now);
       if (!(await verifyPassword(input.code.trim(), exam.accessCodeHash))) {
-        const left = recordExamCodeFailure(exam.id, ctx.user.id, now);
         throw new TRPCError({
           code: "UNAUTHORIZED",
           message:

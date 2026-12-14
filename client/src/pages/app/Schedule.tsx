@@ -116,7 +116,10 @@ export default function Schedule({ isStaff, isAdmin }: PageProps) {
                 <ConfirmButton
                   onConfirm={() => removeLesson.mutate({ id: l.id })}
                   className="danger"
-                  pending={removeLesson.isPending}
+                  pending={
+                    removeLesson.isPending &&
+                    removeLesson.variables?.id === l.id
+                  }
                 >
                   Sil
                 </ConfirmButton>
@@ -210,6 +213,7 @@ export default function Schedule({ isStaff, isAdmin }: PageProps) {
               )}
               <button
                 className="primary md:col-span-2"
+                disabled={createLesson.isPending}
                 onClick={() =>
                   createLesson.mutate({
                     ...lesson,
@@ -219,7 +223,7 @@ export default function Schedule({ isStaff, isAdmin }: PageProps) {
                 }
               >
                 <Plus size={16} />
-                Əlavə et
+                {createLesson.isPending ? "Yaradılır..." : "Əlavə et"}
               </button>
             </div>
           </DialogContent>
@@ -253,7 +257,10 @@ export default function Schedule({ isStaff, isAdmin }: PageProps) {
                     <ConfirmButton
                       onConfirm={() => removeLesson.mutate({ id: l.id })}
                       className="danger"
-                      pending={removeLesson.isPending}
+                      pending={
+                        removeLesson.isPending &&
+                        removeLesson.variables?.id === l.id
+                      }
                     >
                       Sil
                     </ConfirmButton>
@@ -302,7 +309,10 @@ export default function Schedule({ isStaff, isAdmin }: PageProps) {
                     <ConfirmButton
                       onConfirm={() => removeLesson.mutate({ id: l.id })}
                       className="danger"
-                      pending={removeLesson.isPending}
+                      pending={
+                        removeLesson.isPending &&
+                        removeLesson.variables?.id === l.id
+                      }
                     >
                       Sil
                     </ConfirmButton>

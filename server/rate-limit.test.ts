@@ -66,6 +66,18 @@ describe("auth rate limit", () => {
     expect(ok.status).toBe(200);
   });
 
+  it("rejects exams.start packed into a multi-procedure batch", async () => {
+    const app = await startApp();
+    close = () => app.server.close();
+    expect(
+      (await post(`${app.url}/exams.start,exams.start?batch=1`, {})).status
+    ).toBe(400);
+    expect(
+      (await post(`${app.url}/exams.list,exams.start?batch=1`, {})).status
+    ).toBe(400);
+    expect((await post(`${app.url}/exams.start`, {})).status).toBe(200);
+  });
+
   it("limits per identifier after 10 attempts", async () => {
     const app = await startApp();
     close = () => app.server.close();

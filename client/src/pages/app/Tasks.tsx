@@ -292,7 +292,10 @@ export default function Tasks({ isStaff, isAdmin }: PageProps) {
                       onConfirm={() => removeTask.mutate({ id: t.id })}
                       className="danger"
                       armedClassName="rounded-xl bg-red-600 px-4 py-2.5 text-xs font-bold text-white"
-                      pending={removeTask.isPending}
+                      pending={
+                        removeTask.isPending &&
+                        removeTask.variables?.id === t.id
+                      }
                     >
                       Sil
                     </ConfirmButton>
@@ -451,6 +454,7 @@ export default function Tasks({ isStaff, isAdmin }: PageProps) {
               </div>
               <button
                 className="primary"
+                disabled={createTask.isPending}
                 onClick={() =>
                   createTask.mutate({
                     ...task,
@@ -459,7 +463,7 @@ export default function Tasks({ isStaff, isAdmin }: PageProps) {
                 }
               >
                 <Plus size={16} />
-                Yarat
+                {createTask.isPending ? "Yaradılır..." : "Yarat"}
               </button>
             </div>
           </DialogContent>
@@ -503,7 +507,10 @@ export default function Tasks({ isStaff, isAdmin }: PageProps) {
                     <ConfirmButton
                       onConfirm={() => removeTask.mutate({ id: t.id })}
                       className="danger"
-                      pending={removeTask.isPending}
+                      pending={
+                        removeTask.isPending &&
+                        removeTask.variables?.id === t.id
+                      }
                     >
                       Sil
                     </ConfirmButton>

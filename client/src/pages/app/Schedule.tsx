@@ -149,6 +149,7 @@ export default function Schedule({ isStaff, isAdmin }: PageProps) {
                 className="field"
                 placeholder="Təlimçi"
                 aria-label="Təlimçi"
+                maxLength={160}
                 value={lesson.instructor}
                 onChange={e =>
                   setLesson({ ...lesson, instructor: e.target.value })
@@ -158,6 +159,7 @@ export default function Schedule({ isStaff, isAdmin }: PageProps) {
                 className="field"
                 placeholder="İstiqamət"
                 aria-label="İstiqamət"
+                maxLength={120}
                 value={lesson.track}
                 onChange={e => setLesson({ ...lesson, track: e.target.value })}
               />

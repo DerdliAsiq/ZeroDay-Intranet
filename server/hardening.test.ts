@@ -60,9 +60,10 @@ describe("böyük gövdə yalnız etibarlı tokenlə oxunur", () => {
 
   it("girişsiz 5MB fayl sorğusu oxunmadan 401 alır; tokenlə keçir; adi prosedurda limit 4MB", async () => {
     const { url, token } = await start();
-    expect((await post(`${url}/submissions.create`, 5_000_000)).status).toBe(
-      401
-    );
+    const denied = await post(`${url}/submissions.create`, 5_000_000);
+    expect(denied.status).toBe(401);
+    // tRPC formatında: client mesajı oxuya bilsin.
+    expect((await denied.json()).error.json.data.code).toBe("UNAUTHORIZED");
     expect(
       (await post(`${url}/submissions.create`, 5_000_000, "saxta.token.deyil"))
         .status

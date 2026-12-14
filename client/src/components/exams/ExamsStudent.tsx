@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import type { AppRouter } from "../../../../server/routers";
 import ConfirmButton from "@/components/ConfirmButton";
 import { Badge, Card, PageSkeleton } from "@/components/Panel";
-import { formatDateTime } from "@/lib/dates";
+import { formatDateTime, remainingMs } from "@/lib/dates";
 import { createLatestQueue } from "@/lib/latestQueue";
 import { trpc } from "@/lib/trpc";
 
@@ -62,11 +62,14 @@ function ExamRunner({
   const [answers, setAnswers] = useState<Record<string, number[]>>({});
   const [saveState, setSaveState] = useState<Record<string, SaveState>>({});
   const [now, setNow] = useState(Date.now());
-  const offset = useRef(0); // server saatı − brauzer saatı
   const initialized = useRef(false);
   const autoSubmitted = useRef(false);
 
-  const save = trpc.exams.saveAnswer.useMutation();
+  // Yalnız bağlantı xətasında təkrar (server rəddində data var); upsert olduğu üçün təhlükəsizdir.
+  // shortcut: bir neçə saniyədən uzun kəsintidə cavab "Saxlanılmadı" qalır.
+  const save = trpc.exams.saveAnswer.useMutation({
+    retry: (failures, e) => failures < 2 && !e.data,
+  });
   const submit = trpc.exams.submit.useMutation({
     onSuccess: () => {
       utils.exams.list.invalidate();
@@ -111,7 +114,6 @@ function ExamRunner({
 
   useEffect(() => {
     if (!data) return;
-    offset.current = new Date(data.serverNow).getTime() - Date.now();
     if (!initialized.current && data.status === "in_progress") {
       initialized.current = true;
       setAnswers(
@@ -137,8 +139,10 @@ function ExamRunner({
     };
   }, [inProgress]);
 
+  // Render zamanı hesablanır: effekt ilə gec hesablansa, saatı irəlidə olan brauzer imtahanı
+  // açılan kimi təhvil verərdi.
   const remaining = data
-    ? new Date(data.deadlineAt).getTime() - (now + offset.current)
+    ? remainingMs(data.deadlineAt, data.serverNow, attempt.dataUpdatedAt, now)
     : 0;
 
   useEffect(() => {

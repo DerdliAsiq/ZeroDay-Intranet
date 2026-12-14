@@ -1,5 +1,7 @@
 import {
   COOKIE_NAME,
+  DEFAULT_ALLOWED_TYPES,
+  FILE_TYPE_PRESETS,
   MAX_UPLOAD_BYTES,
   MAX_UPLOAD_MB,
   SESSION_MS,
@@ -9,8 +11,8 @@ import { z } from "zod";
 import { hashPassword, signSession, verifyPassword } from "./_core/auth";
 import { checkFileData } from "./fileData";
 import { assertPassword } from "./_core/password";
+import { isUniqueViolation } from "./pgError";
 import { getSessionCookieOptions } from "./_core/cookies";
-import { systemRouter } from "./_core/systemRouter";
 import {
   adminProcedure,
   mentorProcedure,
@@ -70,21 +72,7 @@ import {
 } from "./db";
 
 const MAX_FILE_BYTES = MAX_UPLOAD_BYTES;
-const DEFAULT_ALLOWED_TYPES = ["pdf", "docx", "zip", "txt", "md", "png", "jpg"];
-// Mentorun seçə biləcəyi uzantılar (client/src/pages/app/shared.tsx FILE_TYPE_PRESETS ilə eyni).
-const SELECTABLE_TYPES = new Set([
-  "pdf",
-  "doc",
-  "docx",
-  "zip",
-  "txt",
-  "md",
-  "png",
-  "jpg",
-  "py",
-  "js",
-  "ts",
-]);
+const SELECTABLE_TYPES = new Set(FILE_TYPE_PRESETS);
 const ID = z.number().int().positive();
 const idInput = z.object({ id: ID });
 const FORBIDDEN_EXTENSIONS = [
@@ -104,7 +92,8 @@ const FORBIDDEN_EXTENSIONS = [
 const USERNAME_RE = /^[a-z0-9_.'-]{3,30}$/;
 const pageInput = z
   .object({
-    limit: z.number().int().min(1).max(1000).optional(),
+    // shortcut: 10 000-dən sonra offset ilə səhifələmə lazımdır.
+    limit: z.number().int().min(1).max(10_000).optional(),
     offset: z.number().int().min(0).optional(),
   })
   .optional();
@@ -150,13 +139,7 @@ let dummyHash: Promise<string> | null = null;
 const getDummyHash = () =>
   (dummyHash ??= hashPassword("zeroday-dummy-password-for-timing"));
 
-function isUniqueViolation(e: unknown): boolean {
-  const err = e as { code?: string; cause?: { code?: string } } | null;
-  return err?.code === "23505" || err?.cause?.code === "23505";
-}
-
 export const appRouter = router({
-  system: systemRouter,
   auth: router({
     me: publicProcedure.query(async o => {
       if (!o.ctx.user) return null;
@@ -920,7 +903,7 @@ export const appRouter = router({
     download: protectedProcedure
       .input(idInput)
       .query(async ({ ctx, input }) => {
-        const sub = await getSubmissionById(input.id);
+        const sub = await getSubmissionById(input.id, true);
         if (!sub)
           throw new TRPCError({
             code: "NOT_FOUND",
@@ -966,8 +949,8 @@ export const appRouter = router({
       .input(
         z.object({
           title: z.string().trim().min(1).max(240),
-          instructor: z.string().trim().min(1).max(240),
-          track: z.string().trim().min(1).max(240),
+          instructor: z.string().trim().min(1).max(160),
+          track: z.string().trim().min(1).max(120),
           room: z.string().max(120).optional(),
           startsAt: z.string().max(64),
           endsAt: z.string().max(64),

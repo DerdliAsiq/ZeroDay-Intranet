@@ -14,6 +14,7 @@ import ConfirmButton from "@/components/ConfirmButton";
 import { Badge, Card, PageSkeleton, SkeletonLines } from "@/components/Panel";
 import { dateToLocalInput, formatDateTime, localInputToIso } from "@/lib/dates";
 import { trpc } from "@/lib/trpc";
+import { readFileAsDataUrl } from "@/lib/upload";
 
 type Outputs = inferRouterOutputs<AppRouter>["exams"];
 type ParsePreview = Outputs["parseWord"];
@@ -227,15 +228,6 @@ function ExamForm({
       )}
     </div>
   );
-}
-
-function readFileAsDataUrl(file: File) {
-  return new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(file);
-  });
 }
 
 function QuestionList({
@@ -458,10 +450,8 @@ function ResultsSection({
 }) {
   const results = trpc.exams.results.useQuery({ id: examId });
   const announce = trpc.exams.setResultsVisible.useMutation({
-    onSuccess: (_r, v) => {
-      toast.success(
-        v.visible ? "Nəticələr elan olundu" : "Nəticələr gizlədildi"
-      );
+    onSuccess: () => {
+      toast.success("Nəticələr elan olundu");
       onChanged();
       results.refetch();
     },
@@ -491,31 +481,22 @@ function ResultsSection({
             <RefreshCw size={14} />
             Yenilə
           </button>
-          {manual &&
-            (detail.exam.resultsVisible ? (
-              <button
-                className="rounded-xl bg-slate-100 px-4 py-2.5 text-xs font-semibold text-slate-700"
-                disabled={announce.isPending}
-                onClick={() => announce.mutate({ id: examId, visible: false })}
-              >
-                Nəticələri gizlət
-              </button>
-            ) : (
-              <ConfirmButton
-                className="primary !py-2.5 !text-xs"
-                confirmText="Bəli, elan et"
-                pendingText="Elan olunur..."
-                pending={announce.isPending}
-                onConfirm={() => announce.mutate({ id: examId, visible: true })}
-              >
-                Nəticələri elan et
-              </ConfirmButton>
-            ))}
+          {manual && !detail.exam.resultsVisible && (
+            <ConfirmButton
+              className="primary !py-2.5 !text-xs"
+              confirmText="Bəli, elan et"
+              pendingText="Elan olunur..."
+              pending={announce.isPending}
+              onConfirm={() => announce.mutate({ id: examId, visible: true })}
+            >
+              Nəticələri elan et
+            </ConfirmButton>
+          )}
         </div>
       </div>
       {manual && !detail.exam.resultsVisible && (
         <p className="mt-3 text-xs text-slate-500">
-          Elan edəndən sonra keçid faizi kilidlənir.
+          Elan geri qaytarılmır və keçid faizi kilidlənir.
         </p>
       )}
       {results.isPending ? (

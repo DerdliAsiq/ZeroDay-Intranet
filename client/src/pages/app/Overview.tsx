@@ -141,7 +141,7 @@ export default function Overview({ isStaff, navigate }: PageProps) {
       : undefined;
   const actions: Action[] = [];
   if (isStaff) {
-    const pending = subs.filter(s => s.status === "submitted").length;
+    const pending = data.stats.pending;
     if (pending)
       actions.push({
         key: "grade",

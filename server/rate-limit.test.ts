@@ -1,5 +1,7 @@
+import { createTRPCClient, httpBatchLink, httpLink } from "@trpc/client";
 import express from "express";
 import type { AddressInfo } from "node:net";
+import superjson from "superjson";
 import { afterEach, describe, expect, it } from "vitest";
 import { procedureNames, requestIdentifier } from "./_core/rateLimit";
 
@@ -42,11 +44,55 @@ describe("auth rate limit", () => {
       "auth.login",
       "auth.login",
     ]);
-    expect(requestIdentifier({ "0": { json: { identifier: " Ali " } } })).toBe(
-      "ali"
-    );
+    expect(
+      requestIdentifier({ "0": { json: { identifier: " Ali " } } }, true)
+    ).toBe("ali");
     expect(requestIdentifier({ json: { identifier: "Veli" } })).toBe("veli");
     expect(requestIdentifier({ email: "a@b.c" })).toBe("a@b.c");
+  });
+
+  it("yol prefiksi ilə limit aşılmır (tRPC yalnız son '/'-dən sonrasını oxuyur)", async () => {
+    expect(procedureNames("/x/auth.login")).toEqual(["auth.login"]);
+    const app = await startApp();
+    close = () => app.server.close();
+    const body = { json: { identifier: "ali", password: "x" } };
+    for (let i = 0; i < 10; i++)
+      expect((await post(`${app.url}/x/auth.login`, body)).status).toBe(401);
+    expect((await post(`${app.url}/x/auth.login`, body)).status).toBe(429);
+  });
+
+  it("tək sorğuda saxta '0' sahəsi hesab açarını dəyişmir", () => {
+    const body = {
+      "0": { json: { identifier: "tesadufi" } },
+      json: { identifier: "qurban" },
+    };
+    expect(requestIdentifier(body)).toBe("qurban");
+    expect(requestIdentifier(body, true)).toBe("tesadufi");
+  });
+
+  it("limit və batch rəddini tRPC client oxuya bilir", async () => {
+    const app = await startApp();
+    close = () => app.server.close();
+    const opts = { url: app.url, transformer: superjson };
+    const batched: any = createTRPCClient<any>({
+      links: [httpBatchLink(opts)],
+    });
+    const results = await Promise.allSettled([
+      batched.auth.login.mutate({}),
+      batched.auth.login.mutate({}),
+    ]);
+    for (const r of results)
+      expect((r as PromiseRejectedResult).reason.message).toContain("toplu");
+
+    const single: any = createTRPCClient<any>({ links: [httpLink(opts)] });
+    const body = { json: { identifier: "ali" } };
+    for (let i = 0; i < 10; i++) await post(`${app.url}/auth.login`, body);
+    await expect(
+      single.auth.login.mutate({ identifier: "ali" })
+    ).rejects.toMatchObject({
+      message: expect.stringContaining("Həddindən çox cəhd"),
+      data: { code: "TOO_MANY_REQUESTS" },
+    });
   });
 
   it("rejects login packed into a multi-procedure batch", async () => {

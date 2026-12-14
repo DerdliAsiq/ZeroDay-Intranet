@@ -68,6 +68,29 @@ describe("veri bütünlüğü ve pagination", () => {
     ).rejects.toMatchObject({ code: "BAD_REQUEST", message: "Artıq təhvil vermisiniz" });
   });
 
+  it("uzun dərs sahəsi baza xətası əvəzinə giriş xətası verir", async () => {
+    const lesson = {
+      title: "a",
+      instructor: "a",
+      track: "a",
+      startsAt: "2030-01-01T10:00:00Z",
+      endsAt: "2030-01-01T11:00:00Z",
+    };
+    const admin = appRouter.createCaller(context("admin"));
+    for (const bad of [
+      { track: "a".repeat(121) },
+      { instructor: "a".repeat(161) },
+    ])
+      await expect(
+        admin.lessons.create({ ...lesson, ...bad })
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  });
+
+  it("təhvil siyahısı 1000-dən çox yüklənə bilir", async () => {
+    await appRouter.createCaller(context()).submissions.list({ limit: 1200 });
+    expect(listSubmissions).toHaveBeenCalledWith(5, 1200, undefined);
+  });
+
   it("limit/offset parametrleri DB katmanına iletilir", async () => {
     await appRouter.createCaller(context("admin")).admin.users({ limit: 500, offset: 100 });
     expect(listUsers).toHaveBeenCalledWith(500, 100);

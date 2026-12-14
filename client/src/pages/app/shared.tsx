@@ -18,29 +18,6 @@ export type PageProps = {
   navigate: (tab: TabId, param?: string | number | null) => void;
 };
 
-export const FILE_TYPE_PRESETS = [
-  "pdf",
-  "doc",
-  "docx",
-  "zip",
-  "txt",
-  "md",
-  "png",
-  "jpg",
-  "py",
-  "js",
-  "ts",
-];
-export const DEFAULT_ALLOWED_TYPES = [
-  "pdf",
-  "docx",
-  "zip",
-  "txt",
-  "md",
-  "png",
-  "jpg",
-];
-
 export type SubmissionRow = {
   id: number;
   studentId: number;

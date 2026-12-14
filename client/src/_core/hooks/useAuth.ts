@@ -16,11 +16,7 @@ export function useAuth() {
 
   const registerMutation = trpc.auth.register.useMutation();
 
-  const logoutMutation = trpc.auth.logout.useMutation({
-    onSuccess: () => {
-      utils.auth.me.setData(undefined, null);
-    },
-  });
+  const logoutMutation = trpc.auth.logout.useMutation();
 
   const login = useCallback(
     async (identifier: string, password: string) => {
@@ -42,10 +38,10 @@ export function useAuth() {
     try {
       await logoutMutation.mutateAsync();
     } finally {
-      utils.auth.me.setData(undefined, null);
-      await utils.auth.me.invalidate();
+      // Tam yenilənmə: sorğu keşi və formlar silinir, ortaq kompüterdə növbəti adam görməsin.
+      window.location.reload();
     }
-  }, [logoutMutation, utils]);
+  }, [logoutMutation]);
 
   return {
     user: (meQuery.data ?? null) as { id: number; email: string | null; name: string | null; role: string } | null,

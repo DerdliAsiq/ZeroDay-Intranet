@@ -4,7 +4,7 @@ import express, {
   type Response,
 } from "express";
 import { getSessionTokenFromRequest, verifySessionToken } from "./auth";
-import { procedureNames } from "./rateLimit";
+import { procedureNames, trpcReject } from "./rateLimit";
 
 // replaceQuestions: 300 sual × (5000 + 5×1000 simvol), Azərbaycan hərfləri UTF-8-də 2 bayt → ~6mb ola bilər.
 const LARGE_BODY_PROCEDURES = new Set([
@@ -30,7 +30,7 @@ export async function jsonBody(
     return smallJson(req, res, next);
   try {
     if (!(await verifySessionToken(getSessionTokenFromRequest(req)))) {
-      res.status(401).json({ error: "Daxil olmaq lazımdır" });
+      trpcReject(req, res, "UNAUTHORIZED", "Daxil olmaq lazımdır");
       return;
     }
   } catch (e) {

@@ -148,6 +148,60 @@ describe("imtahan router", () => {
     );
   });
 
+  it("elan olunmuş nəticə geri gizlədilmir (keçid faizi kilidi açılmasın)", async () => {
+    vi.mocked(getExamById).mockResolvedValue(
+      exam({ resultsVisible: true }) as never
+    );
+    await expect(
+      appRouter
+        .createCaller(ctx("admin", 1))
+        .exams.setResultsVisible({ id: 1, visible: false })
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    expect(updateExam).not.toHaveBeenCalled();
+  });
+
+  it("cəhd varkən 'dərhal' rejimi 'elan' rejiminə qaytarılmır", async () => {
+    vi.mocked(getExamById).mockResolvedValue(
+      exam({ resultsMode: "immediate" }) as never
+    );
+    vi.mocked(countExamAttempts).mockResolvedValue(1);
+    await expect(
+      appRouter.createCaller(ctx("admin", 1)).exams.update({
+        id: 1,
+        title: "Final",
+        durationMin: 60,
+        passPercent: 60,
+        resultsMode: "manual",
+      })
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    expect(updateExam).not.toHaveBeenCalled();
+  });
+
+  it("otaqdan kənardan cavab saxlanmır və suallar açılmır", async () => {
+    vi.mocked(getExamById).mockResolvedValue(
+      exam({ allowedIps: ["10.0.5.0/24"] }) as never
+    );
+    vi.mocked(getAttempt).mockResolvedValue(attempt() as never);
+    const outside = appRouter.createCaller(ctx("student", 7, "8.8.8.8"));
+    await expect(
+      outside.exams.saveAnswer({
+        examId: 1,
+        questionId: 11,
+        answer: { choices: [1] },
+      })
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(outside.exams.attempt({ examId: 1 })).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
+    expect(upsertExamAnswer).not.toHaveBeenCalled();
+    await appRouter.createCaller(ctx("student", 7)).exams.saveAnswer({
+      examId: 1,
+      questionId: 11,
+      answer: { choices: [1] },
+    });
+    expect(upsertExamAnswer).toHaveBeenCalledTimes(1);
+  });
+
   it("tələbə qaralama və başqa ixtisasın imtahanını görmür", async () => {
     vi.mocked(getExamById).mockResolvedValue(
       exam({ status: "draft" }) as never

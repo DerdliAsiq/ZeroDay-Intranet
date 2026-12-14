@@ -67,3 +67,18 @@ export function formatTime(value: Date | string | null | undefined): string {
       })
     : "—";
 }
+
+// İmtahanda qalan vaxt server saatına görə: serverNow cavab gələn anda (receivedAt) götürülüb,
+// ona görə brauzer saatının səhv olması nəticəyə təsir etmir.
+export function remainingMs(
+  deadlineAt: Date | string,
+  serverNow: Date | string,
+  receivedAt: number,
+  now: number
+): number {
+  return (
+    new Date(deadlineAt).getTime() -
+    new Date(serverNow).getTime() -
+    Math.max(0, now - receivedAt)
+  );
+}

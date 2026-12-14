@@ -6,18 +6,16 @@ const clientIp = (req: Request) => ipKeyGenerator(req.ip ?? "unknown");
 
 const AUTH_PROCEDURES = new Set(["auth.login", "auth.register"]);
 
-// "/auth.login" veya batch için "/auth.me,auth.login" → ["auth.me", "auth.login"]
-// tRPC path'i decodeURIComponent ile çözer; aynısını yapmazsak "/auth.l%6Fgin" veya
-// "%2C" ile limiter atlanır.
+// tRPC express adapter yalnız SON "/"-dən sonrasını prosedur adı sayır, sonra decode edir.
+// Eyni sıra olmalıdır: əks halda "/x/auth.login" və ya "/auth.l%6Fgin" limiter'dən keçir.
 export function procedureNames(path: string): string[] {
-  let decoded = path;
+  let decoded = path.slice(path.lastIndexOf("/") + 1);
   try {
-    decoded = decodeURIComponent(path);
+    decoded = decodeURIComponent(decoded);
   } catch {
     // Bozuk encoding: tRPC de bu isteği reddeder; ham haliyle devam.
   }
   return decoded
-    .replace(/^\/+/, "")
     .split(",")
     .map(p => p.trim())
     .filter(Boolean);
@@ -27,12 +25,14 @@ function callsProcedure(req: Request, name: string): boolean {
   return procedureNames(req.path).includes(name);
 }
 
-export function requestIdentifier(body: unknown): string {
+// batch yalnız "?batch=1" olanda: tRPC də belə qərar verir. Əks halda saxta "0" sahəsi
+// limiter'ə başqa hesab göstərə bilərdi.
+export function requestIdentifier(body: unknown, batch = false): string {
   if (!body || typeof body !== "object") return "";
   const b = body as Record<string, unknown>;
   // batch: {"0":{"json":{...}}}, tekil httpLink: {"json":{...}}, düz: {...}
   const first =
-    b["0"] && typeof b["0"] === "object"
+    batch && b["0"] && typeof b["0"] === "object"
       ? (b["0"] as Record<string, unknown>)
       : b;
   const json =
@@ -41,6 +41,36 @@ export function requestIdentifier(body: unknown): string {
       : first;
   const value = json.identifier ?? json.email;
   return typeof value === "string" ? value.toLowerCase().trim() : "";
+}
+
+const identifierKey = (req: Request) =>
+  `${clientIp(req)}|${requestIdentifier(req.body, req.query.batch === "1")}`;
+
+const HTTP_CODES = {
+  BAD_REQUEST: [400, -32600],
+  UNAUTHORIZED: [401, -32001],
+  TOO_MANY_REQUESTS: [429, -32029],
+} as const;
+
+// tRPC-dən əvvəl verilən rədd cavabı tRPC formatında olmalıdır, yoxsa client mesajı oxuya
+// bilmir ("Unable to transform response from server"). Batch sorğusunda hər çağırışa bir cavab.
+export function trpcReject(
+  req: Request,
+  res: Response,
+  code: keyof typeof HTTP_CODES,
+  message: string
+) {
+  const [httpStatus, rpcCode] = HTTP_CODES[code];
+  const body = {
+    error: {
+      json: { message, code: rpcCode, data: { code, httpStatus } },
+    },
+  };
+  res
+    .status(httpStatus)
+    .json(
+      req.query.batch === "1" ? procedureNames(req.path).map(() => body) : body
+    );
 }
 
 // Şifre denenen çağrılar batch içinde yasak: tek HTTP isteğine çok sayıda deneme sığdırılıp
@@ -54,24 +84,33 @@ export function rejectBatchedAuth(
   // tRPC batch'teki çağrı sayısını path'ten alır ("a,b,c"); tek prosedürlü batch zararsızdır.
   const names = procedureNames(req.path);
   if (names.length > 1 && names.some(n => SINGLE_ONLY.has(n))) {
-    res.status(400).json({ error: "Bu sorğu toplu (batch) göndərilə bilməz." });
+    trpcReject(
+      req,
+      res,
+      "BAD_REQUEST",
+      "Bu sorğu toplu (batch) göndərilə bilməz."
+    );
     return;
   }
   next();
 }
 
-const message = {
-  error: "Həddindən çox cəhd edildi. 10 dəqiqə sonra yenidən cəhd edin.",
-};
+const handler = (req: Request, res: Response) =>
+  trpcReject(
+    req,
+    res,
+    "TOO_MANY_REQUESTS",
+    "Həddindən çox cəhd edildi. 10 dəqiqə sonra yenidən cəhd edin."
+  );
 
 export const loginLimiter = rateLimit({
   windowMs: 10 * 60 * 1000,
   limit: 10,
   standardHeaders: "draft-8",
   legacyHeaders: false,
-  keyGenerator: req => `${clientIp(req)}|${requestIdentifier(req.body)}`,
+  keyGenerator: identifierKey,
   skip: req => !callsProcedure(req, "auth.login"),
-  message,
+  handler,
 });
 
 // IP bazlı üst sınır: her denemede farklı identifier yazarak limiter'ı aşmayı engelle.
@@ -84,7 +123,7 @@ export const loginIpLimiter = rateLimit({
   legacyHeaders: false,
   keyGenerator: req => clientIp(req),
   skip: req => !callsProcedure(req, "auth.login"),
-  message,
+  handler,
 });
 
 export const registrationLimiter = rateLimit({
@@ -92,9 +131,9 @@ export const registrationLimiter = rateLimit({
   limit: 5,
   standardHeaders: "draft-8",
   legacyHeaders: false,
-  keyGenerator: req => `${clientIp(req)}|${requestIdentifier(req.body)}`,
+  keyGenerator: identifierKey,
   skip: req => !callsProcedure(req, "auth.register"),
-  message,
+  handler,
 });
 
 // IP bazlı üst sınır: farklı username'lerle limiter'ı aşarak pending hesap spam'ini engelle.
@@ -106,7 +145,7 @@ export const registrationIpLimiter = rateLimit({
   legacyHeaders: false,
   keyGenerator: req => clientIp(req),
   skip: req => !callsProcedure(req, "auth.register"),
-  message,
+  handler,
 });
 
 // İmtahan şifrəsi: əsas qoruma tələbə+imtahan bazlı blokdur (examCodeGuard). Bu, IP bazlı üst
@@ -118,5 +157,5 @@ export const examStartIpLimiter = rateLimit({
   legacyHeaders: false,
   keyGenerator: req => clientIp(req),
   skip: req => !callsProcedure(req, "exams.start"),
-  message,
+  handler,
 });

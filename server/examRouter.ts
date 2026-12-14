@@ -46,6 +46,7 @@ import {
   type StoredQuestion,
 } from "./exams";
 import { MAX_DOCX_BYTES, parseExamDocx } from "./examImport";
+import { isUniqueViolation } from "./pgError";
 import {
   assertCanModify,
   assertSpecialtyScope,
@@ -74,11 +75,6 @@ const examMetaInput = z.object({
 const answerInput = z.object({
   choices: z.array(z.number().int()).max(20),
 });
-
-function isUniqueViolation(e: unknown): boolean {
-  const err = e as { code?: string; cause?: { code?: string } } | null;
-  return err?.code === "23505" || err?.cause?.code === "23505";
-}
 
 function parseDate(
   value: string | null | undefined,
@@ -193,9 +189,12 @@ async function storedQuestions(examId: number): Promise<StoredQuestion[]> {
   }));
 }
 
-async function finalize(attempt: Pick<ExamAttempt, "id" | "examId">) {
+async function finalize(
+  attempt: Pick<ExamAttempt, "id" | "examId">,
+  loaded?: StoredQuestion[]
+) {
   const [questions, answers] = await Promise.all([
-    storedQuestions(attempt.examId),
+    loaded ?? storedQuestions(attempt.examId),
     listAttemptAnswers(attempt.id),
   ]);
   const result = gradeAttempt(
@@ -204,6 +203,15 @@ async function finalize(attempt: Pick<ExamAttempt, "id" | "examId">) {
   );
   await finalizeAttempt(attempt.id, result);
   return result;
+}
+
+function assertExamIp(ip: string | undefined, exam: Pick<Exam, "allowedIps">) {
+  if (!ipAllowed(ip, exam.allowedIps)) {
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: "Bu imtahan yalnız imtahan otağından verilə bilər",
+    });
+  }
 }
 
 const isExpired = (
@@ -322,6 +330,18 @@ export const examRouter = router({
       const exam = await requireStaffExam(ctx.user, input.id);
       const meta = parseMeta(input);
       const resultsMode = input.resultsMode ?? exam.resultsMode;
+      // "Dərhal"da tələbələr nəticəni artıq görüb: "elan"a qaytarıb faizi dəyişmək olmasın.
+      if (
+        exam.resultsMode === "immediate" &&
+        resultsMode === "manual" &&
+        (await countExamAttempts(exam.id)) > 0
+      ) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message:
+            "Cəhd olan imtahanda nəticə elanı rejimi geri dəyişdirilə bilməz",
+        });
+      }
       if (meta.passPercent !== exam.passPercent) {
         const attempts = await countExamAttempts(exam.id);
         // Həm köhnə, həm yeni rejimə görə yoxla: rejimi "dərhal"a keçirib eyni anda faizi dəyişmək olmaz.
@@ -402,11 +422,17 @@ export const examRouter = router({
       return { success: true } as const;
     }),
 
-  // "Mentor elan edəndə" rejimində nəticələri elan et / geri al.
+  // "Mentor elan edəndə" rejimində nəticələri elan et. Geri alınmır: əks halda keçid faizinin
+  // kilidi açılır və artıq görülmüş nəticə dəyişə bilərdi.
   setResultsVisible: mentorProcedure
     .input(z.object({ id: z.number().int(), visible: z.boolean() }))
     .mutation(async ({ ctx, input }) => {
       const exam = await requireStaffExam(ctx.user, input.id);
+      if (!input.visible && exam.resultsVisible)
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Elan olunmuş nəticələr gizlədilə bilməz",
+        });
       await updateExam(exam.id, { resultsVisible: input.visible });
       return { success: true } as const;
     }),
@@ -524,12 +550,7 @@ export const examRouter = router({
           code: "BAD_REQUEST",
           message: "İmtahanın vaxtı bitib",
         });
-      if (!ipAllowed(ctx.req.ip, exam.allowedIps)) {
-        throw new TRPCError({
-          code: "FORBIDDEN",
-          message: "Bu imtahan yalnız imtahan otağından verilə bilər",
-        });
-      }
+      assertExamIp(ctx.req.ip, exam);
       const lockMs = examCodeLockRemainingMs(exam.id, ctx.user.id, now);
       if (lockMs > 0) {
         throw new TRPCError({
@@ -631,6 +652,7 @@ export const examRouter = router({
           result: studentResult(exam, attempt, maxScore(questions)),
         };
       }
+      assertExamIp(ctx.req.ip, exam);
       const answers = await listAttemptAnswers(attempt.id);
       return {
         ...base,
@@ -669,6 +691,7 @@ export const examRouter = router({
           message: "İmtahanın vaxtı bitib",
         });
       }
+      assertExamIp(ctx.req.ip, exam);
       const question = (await storedQuestions(exam.id)).find(
         q => q.id === input.questionId
       );
@@ -709,6 +732,7 @@ export const examRouter = router({
       const exam = await requireStaffExam(ctx.user, input.id, "read");
       const now = Date.now();
       let attempts = await listExamAttempts(exam.id);
+      const questions = await storedQuestions(exam.id);
       const stale = attempts.filter(
         a =>
           a.status === "in_progress" &&
@@ -716,13 +740,10 @@ export const examRouter = router({
             exam.status === "closed")
       );
       if (stale.length) {
-        for (const a of stale) await finalize(a);
+        for (const a of stale) await finalize(a, questions);
         attempts = await listExamAttempts(exam.id);
       }
-      const [questions, answers] = await Promise.all([
-        storedQuestions(exam.id),
-        listExamAnswers(exam.id),
-      ]);
+      const answers = await listExamAnswers(exam.id);
       const max = maxScore(questions);
       const visible = await visibleStudentFilter(ctx.user, exam);
       const rows = attempts

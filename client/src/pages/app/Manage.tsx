@@ -245,12 +245,13 @@ export default function Manage() {
         (taskTitles[s.taskId] ?? "").toLowerCase().includes(q) ||
         (s.fileName ?? "").toLowerCase().includes(q))
   );
-  const pending = all.filter(s => s.status === "submitted").length;
-  const done = all.filter(s => s.status === "reviewed").length;
+  // Saylar serverdən: siyahı limitlidir.
+  const { pending, submissions: total } = dash.data.stats;
+  const done = total - pending;
   const tabs: { id: Filter; label: string }[] = [
     { id: "submitted", label: `Gözləyən (${pending})` },
     { id: "reviewed", label: `Qiymətləndirilən (${done})` },
-    { id: "all", label: `Hamısı (${all.length})` },
+    { id: "all", label: `Hamısı (${total})` },
   ];
   // Panel açıq olan təhvil qiymətləndiriləndə "Gözləyən" siyahısından çıxır; o halda
   // panel bağlanmasın deyə sətri bütün siyahıdan tapırıq.

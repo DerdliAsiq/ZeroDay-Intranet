@@ -14,12 +14,15 @@ import {
 } from "@/components/ui/dialog";
 import { readFileAsDataUrl, trpcMutationWithProgress } from "@/lib/upload";
 import { trpc } from "@/lib/trpc";
-import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from "@shared/const";
 import {
   DEFAULT_ALLOWED_TYPES,
+  FILE_TYPE_PRESETS,
+  MAX_UPLOAD_BYTES,
+  MAX_UPLOAD_MB,
+} from "@shared/const";
+import {
   DashFallback,
   DownloadButton,
-  FILE_TYPE_PRESETS,
   useRefreshLists,
   type PageProps,
 } from "./shared";
@@ -90,9 +93,9 @@ export default function Tasks({ isStaff, isAdmin }: PageProps) {
     if (upload) return;
     const input = document.createElement("input");
     input.type = "file";
-    input.accept = allowed?.length
-      ? allowed.map(e => `.${e}`).join(",")
-      : ".pdf,.zip,.txt,.md,.py,.js,.ts,.png,.jpg";
+    input.accept = (allowed?.length ? allowed : DEFAULT_ALLOWED_TYPES)
+      .map(e => `.${e}`)
+      .join(",");
     input.onchange = async () => {
       const file = input.files?.[0];
       if (!file) return;

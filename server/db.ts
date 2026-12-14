@@ -3,6 +3,7 @@ import {
   and,
   desc,
   eq,
+  getTableColumns,
   inArray,
   isNull,
   ne,
@@ -66,6 +67,10 @@ export async function getDb() {
   if (!_db && process.env.DATABASE_URL) {
     try {
       _db = drizzle(withTls(process.env.DATABASE_URL));
+      // Dinləyicisiz "error" boşdakı bağlantı qopanda bütün prosesi yıxır.
+      _db.$client.on("error", e =>
+        console.error("[db] idle client error:", e.message)
+      );
     } catch {
       _db = null;
     }
@@ -384,16 +389,7 @@ export async function deleteUserCascade(id: number, reassignTo: number) {
       .update(exams)
       .set({ createdBy: reassignTo })
       .where(eq(exams.createdBy, id));
-    const assigned = await tx
-      .select()
-      .from(tasks)
-      .where(sql`${id} = ANY("tasks"."assigneeIds")`);
-    for (const t of assigned) {
-      await tx
-        .update(tasks)
-        .set({ assigneeIds: (t.assigneeIds ?? []).filter(x => x !== id) })
-        .where(eq(tasks.id, t.id));
-    }
+    // assigneeIds-dən çıxarılmır: siyahı boşalsa tapşırıq "hamıya" açılardı; ID təkrar istifadə olunmur.
     await tx.delete(users).where(eq(users.id, id));
   });
 }
@@ -490,11 +486,15 @@ export async function deleteTaskWithSubmissions(taskId: number) {
   });
 }
 
-export async function getSubmissionById(id: number) {
+// Fayl məzmunu (27MB-a qədər) yalnız yükləmədə oxunur.
+export async function getSubmissionById(id: number, withFile = false) {
   const db = await getDb();
   if (!db) return undefined;
   const r = await db
-    .select()
+    .select({
+      ...getTableColumns(submissions),
+      fileData: withFile ? submissions.fileData : sql<string | null>`null`,
+    })
     .from(submissions)
     .where(eq(submissions.id, id))
     .limit(1);
@@ -539,16 +539,18 @@ export async function listSubmissions(
       .orderBy(desc(submissions.submittedAt))
       .limit(limit)
       .offset(offset);
+  // Müəllim siyahısı: qiymət gözləyənlər əvvəl gəlir ki, limitdən kənarda qalmasın.
+  const order = [submissions.status, desc(submissions.submittedAt)];
   if (specialtyIds !== undefined) {
     const cond = staffSubmissionScope(specialtyIds, viewerId);
     return base
       .where(cond)
-      .orderBy(desc(submissions.submittedAt))
+      .orderBy(...order)
       .limit(limit)
       .offset(offset);
   }
   return base
-    .orderBy(desc(submissions.submittedAt))
+    .orderBy(...order)
     .limit(limit)
     .offset(offset);
 }
@@ -572,20 +574,15 @@ export async function listLessons(
   if (specialtyIds !== undefined) {
     conds.push(specialtyScope(lessons.specialtyId, specialtyIds));
   }
-  if (conds.length === 0)
-    return db
-      .select()
-      .from(lessons)
-      .orderBy(lessons.startsAt)
-      .limit(limit)
-      .offset(offset);
-  return db
+  // Ən yeni dərslər götürülür: artan sıra ilə limit gələcək dərsləri kəsirdi.
+  const rows = await db
     .select()
     .from(lessons)
-    .where(conds.length === 1 ? conds[0] : and(...conds))
-    .orderBy(lessons.startsAt)
+    .where(and(...conds))
+    .orderBy(desc(lessons.startsAt))
     .limit(limit)
     .offset(offset);
+  return rows.reverse();
 }
 
 export async function getLessonById(id: number) {
@@ -670,7 +667,8 @@ export async function dashboardStats(
   } = {}
 ) {
   const db = await getDb();
-  if (!db) return { tasks: 0, submissions: 0, lessons: 0, students: 0 };
+  if (!db)
+    return { tasks: 0, submissions: 0, pending: 0, lessons: 0, students: 0 };
 
   const scope = (column: AnyPgColumn, ids?: number[]) =>
     ids === undefined ? undefined : specialtyScope(column, ids);
@@ -691,15 +689,19 @@ export async function dashboardStats(
       eq(lessons.status, "active"),
       scope(lessons.specialtyId, ids)
     );
+    const subCount = {
+      n: sql<number>`count(*)`,
+      pending: sql<number>`count(*) filter (where ${submissions.status} = 'submitted')`,
+    };
     const [t, s, l, u] = await Promise.all([
       db
         .select({ n: sql<number>`count(*)` })
         .from(tasks)
         .where(taskCond),
       subCond === undefined
-        ? db.select({ n: sql<number>`count(*)` }).from(submissions)
+        ? db.select(subCount).from(submissions)
         : db
-            .select({ n: sql<number>`count(*)` })
+            .select(subCount)
             .from(submissions)
             .leftJoin(tasks, eq(submissions.taskId, tasks.id))
             .where(subCond),
@@ -712,6 +714,7 @@ export async function dashboardStats(
     return {
       tasks: Number(t[0]?.n ?? 0),
       submissions: Number(s[0]?.n ?? 0),
+      pending: Number(s[0]?.pending ?? 0),
       lessons: Number(l[0]?.n ?? 0),
       students: Number(u[0]?.n ?? 0),
     };
@@ -739,6 +742,7 @@ export async function dashboardStats(
   return {
     tasks: visibleTasks.length,
     submissions: ownSubmissions.length,
+    pending: 0,
     lessons: Number(l[0]?.n ?? 0),
     students: Number(u[0]?.n ?? 0),
   };
@@ -967,19 +971,22 @@ export async function finalizeAttempt(
       )
       .returning({ id: examAttempts.id });
     if (!updated.length) return false;
-    for (const g of result.graded) {
+    if (result.graded.length) {
       await tx
         .insert(examAnswers)
-        .values({
-          attemptId,
-          questionId: g.questionId,
-          answer: { choices: [] },
-          isCorrect: g.isCorrect,
-          points: g.points,
-        })
+        .values(
+          result.graded.map(g => ({
+            ...g,
+            attemptId,
+            answer: { choices: [] },
+          }))
+        )
         .onConflictDoUpdate({
           target: [examAnswers.attemptId, examAnswers.questionId],
-          set: { isCorrect: g.isCorrect, points: g.points },
+          set: {
+            isCorrect: sql`excluded."isCorrect"`,
+            points: sql`excluded."points"`,
+          },
         });
     }
     return true;

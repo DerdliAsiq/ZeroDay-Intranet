@@ -496,7 +496,7 @@ export default function Tasks({ isStaff, isAdmin }: PageProps) {
                         }
                       />
                       <input
-                        className="field w-20 text-center"
+                        className="field !w-20 shrink-0 text-center"
                         type="number"
                         min={1}
                         max={10}

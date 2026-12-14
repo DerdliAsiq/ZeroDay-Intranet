@@ -177,7 +177,7 @@ function GradePanel({
                 >
                   {r.label} (0–{r.max})
                   <input
-                    className="field w-20 shrink-0 text-center"
+                    className="field !w-20 shrink-0 text-center"
                     type="number"
                     min={0}
                     max={r.max}

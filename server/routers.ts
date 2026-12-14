@@ -70,6 +70,7 @@ import {
   setUserSpecialties,
   setUserStatus,
   setTaskStatus,
+  studentProgress,
   touchLastSignIn,
   getUserSpecialtyIds,
   updateSubmission,
@@ -640,6 +641,33 @@ export const appRouter = router({
     list: mentorProcedure.query(async ({ ctx }) =>
       listStudents(await scopeFor(ctx.user))
     ),
+    progress: protectedProcedure
+      .input(z.object({ studentId: ID.optional() }).optional())
+      .query(async ({ ctx, input }) => {
+        const staff = isStaff(ctx.user.role);
+        if (!staff && input?.studentId && input.studentId !== ctx.user.id)
+          throw new TRPCError({
+            code: "FORBIDDEN",
+            message: "Yalnız öz irəliləyişinizə baxa bilərsiniz",
+          });
+        const studentId = staff ? input?.studentId : ctx.user.id;
+        if (!studentId)
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "Tələbə seçin",
+          });
+        const theirs = await getUserSpecialtyIds(studentId);
+        let mine: number[] | undefined;
+        if (ctx.user.role === "mentor") {
+          mine = await getUserSpecialtyIds(ctx.user.id);
+          if (!mine.some(id => theirs.includes(id)))
+            throw new TRPCError({
+              code: "FORBIDDEN",
+              message: "Bu tələbə sizin ixtisasınıza aid deyil",
+            });
+        }
+        return studentProgress(studentId, theirs, mine);
+      }),
   }),
   tasks: router({
     list: protectedProcedure.input(pageInput).query(async ({ ctx, input }) => {

@@ -10,6 +10,7 @@ import {
   listLessons,
   listSubmissions,
   saveAttendance,
+  studentProgress,
 } from "./db";
 
 // Baza yoxdur: pg.Pool-un query/connect metodları tutulur və yaradılan SQL yoxlanılır.
@@ -127,5 +128,16 @@ describe("db sorğuları", () => {
     expect(sqls).toHaveLength(1);
     expect(sqls[0]).toContain("not exists");
     expect(sqls[0]).toContain('"present" is not null');
+  });
+
+  it("irəliləyiş: qaçırılan task yalnız vaxtı keçmiş, tələbəyə aid və təhvilsiz olandır", async () => {
+    await studentProgress(2, [7], [7]);
+    const missed = sqls.find(q => q.includes("not exists"))!;
+    expect(missed).toContain('"dueAt" < now()');
+    expect(missed).toContain('"assigneeIds"');
+    expect(missed).toContain('"createdAt" from "users"');
+    // Mentor görünüşü: hər üç sorğu ixtisasla məhdudlaşır.
+    expect(sqls).toHaveLength(3);
+    for (const q of sqls) expect(q).toContain('"specialtyId"');
   });
 });

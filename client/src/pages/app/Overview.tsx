@@ -11,6 +11,7 @@ import { Badge, Card } from "@/components/Panel";
 import { deadlineInfo, formatDateTime, splitLessons } from "@/lib/dates";
 import { trpc } from "@/lib/trpc";
 import { DashFallback, type PageProps } from "./shared";
+import ProgressSummary from "@/components/ProgressSummary";
 
 type Action = {
   key: string;
@@ -337,6 +338,12 @@ export default function Overview({ isStaff, navigate }: PageProps) {
           </div>
         </Card>
       </div>
+      {!isStaff && (
+        <Card className="mt-6 p-6">
+          <h3 className="font-bold">İrəliləyişim</h3>
+          <ProgressSummary />
+        </Card>
+      )}
     </>
   );
 }

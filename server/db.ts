@@ -721,6 +721,70 @@ export async function updateSubmission(
     .where(eq(submissions.id, id));
 }
 
+// Bir tələbənin irəliləyişi. viewerSpecialtyIds: mentor baxanda yalnız öz ixtisası və ümumi qeydlər.
+// Siyahılar limitsizdir: bir tələbənin qeydləri azdır, limit saylar və ortalamanı səhv edərdi.
+export async function studentProgress(
+  studentId: number,
+  studentSpecialtyIds: number[],
+  viewerSpecialtyIds?: number[]
+) {
+  const db = await getDb();
+  if (!db) return { work: [], missed: [], attendance: [] };
+  const visible = (column: AnyPgColumn) =>
+    viewerSpecialtyIds === undefined
+      ? undefined
+      : specialtyScope(column, viewerSpecialtyIds);
+  const [work, missed, attendance] = await Promise.all([
+    db
+      .select({
+        taskId: tasks.id,
+        title: tasks.title,
+        status: submissions.status,
+        grade: submissions.grade,
+        submittedAt: submissions.submittedAt,
+      })
+      .from(submissions)
+      .innerJoin(tasks, eq(submissions.taskId, tasks.id))
+      .where(
+        and(eq(submissions.studentId, studentId), visible(tasks.specialtyId))
+      )
+      .orderBy(desc(submissions.submittedAt)),
+    // Qaçırılan: vaxtı keçib, tələbəyə aiddir, təhvil yoxdur. Qeydiyyatdan əvvəlki tasklar sayılmır.
+    db
+      .select({ taskId: tasks.id, title: tasks.title, dueAt: tasks.dueAt })
+      .from(tasks)
+      .where(
+        and(
+          specialtyScope(tasks.specialtyId, studentSpecialtyIds),
+          visible(tasks.specialtyId),
+          sql`("tasks"."assigneeIds" IS NULL OR cardinality("tasks"."assigneeIds") = 0 OR ${studentId} = ANY("tasks"."assigneeIds"))`,
+          sql`"tasks"."dueAt" < now()`,
+          sql`"tasks"."dueAt" > (select "createdAt" from "users" where "users"."id" = ${studentId})`,
+          sql`not exists (select 1 from ${submissions} where ${submissions.taskId} = ${tasks.id} and ${submissions.studentId} = ${studentId})`
+        )
+      )
+      .orderBy(desc(tasks.dueAt)),
+    db
+      .select({
+        lessonId: lessons.id,
+        title: lessons.title,
+        startsAt: lessons.startsAt,
+        present: lessonAttendance.present,
+      })
+      .from(lessonAttendance)
+      .innerJoin(lessons, eq(lessonAttendance.lessonId, lessons.id))
+      .where(
+        and(
+          eq(lessonAttendance.studentId, studentId),
+          sql`${lessonAttendance.present} is not null`,
+          visible(lessons.specialtyId)
+        )
+      )
+      .orderBy(desc(lessons.startsAt)),
+  ]);
+  return { work, missed, attendance };
+}
+
 // Təsdiqlənmiş tələbə sayı. undefined = hamısı, [] = heç kim. Bir neçə ixtisaslı tələbə bir dəfə sayılır.
 export async function countStudents(ids?: number[]) {
   const db = await getDb();

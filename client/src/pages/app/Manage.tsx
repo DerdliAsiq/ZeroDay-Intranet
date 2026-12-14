@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import { Badge, Card } from "@/components/Panel";
+import ProgressSummary from "@/components/ProgressSummary";
 import { type RubricItem } from "@/components/RubricBreakdown";
 import {
   Sheet,
@@ -272,6 +273,9 @@ export default function Manage() {
   const [filter, setFilter] = useState<Filter>("submitted");
   const [search, setSearch] = useState("");
   const [openId, setOpenId] = useState<number | null>(null);
+  // Ayrıca seçim: heç təhvil verməyən tələbə təhvil siyahısında görünmür.
+  const students = trpc.students.list.useQuery();
+  const [studentId, setStudentId] = useState<number | null>(null);
 
   const taskTitles = useMemo(() => {
     const m: Record<number, string> = {};
@@ -313,177 +317,204 @@ export default function Manage() {
   const taskTitle = (id: number) => taskTitles[id] ?? `Task #${id} (silinib)`;
 
   return (
-    <Card className="p-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-bold">Təhvillər və qiymətləndirmə</h3>
-        {pending > 0 && (
-          <Badge tone="amber">{pending} təhvil qiymət gözləyir</Badge>
+    <>
+      <Card className="mb-5 p-6">
+        <h3 className="font-bold">Tələbə irəliləyişi</h3>
+        <select
+          className="field mt-3 max-w-sm"
+          aria-label="Tələbə seçin"
+          value={studentId ?? ""}
+          onChange={e =>
+            setStudentId(e.target.value ? Number(e.target.value) : null)
+          }
+        >
+          <option value="">Tələbə seçin</option>
+          {(students.data ?? []).map(s => (
+            <option key={s.id} value={s.id}>
+              {s.name || s.email || `#${s.id}`}
+            </option>
+          ))}
+        </select>
+        {studentId !== null && (
+          <ProgressSummary key={studentId} studentId={studentId} />
         )}
-      </div>
-      <div className="mt-5 flex flex-wrap items-center gap-2">
-        {tabs.map(t => (
-          <button
-            key={t.id}
-            onClick={() => setFilter(t.id)}
-            aria-pressed={filter === t.id}
-            className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${filter === t.id ? "bg-slate-950 text-white" : "bg-slate-100 text-slate-500 hover:bg-slate-200"}`}
-          >
-            {t.label}
-          </button>
-        ))}
-        <input
-          className="field ml-auto w-full !py-2 !text-xs sm:w-56"
-          placeholder="Ad, task, fayl axtar..."
-          aria-label="Təhvillərdə axtar"
-          value={search}
-          onChange={e => setSearch(e.target.value)}
-        />
-      </div>
+      </Card>
+      <Card className="p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-bold">Təhvillər və qiymətləndirmə</h3>
+          {pending > 0 && (
+            <Badge tone="amber">{pending} təhvil qiymət gözləyir</Badge>
+          )}
+        </div>
+        <div className="mt-5 flex flex-wrap items-center gap-2">
+          {tabs.map(t => (
+            <button
+              key={t.id}
+              onClick={() => setFilter(t.id)}
+              aria-pressed={filter === t.id}
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${filter === t.id ? "bg-slate-950 text-white" : "bg-slate-100 text-slate-500 hover:bg-slate-200"}`}
+            >
+              {t.label}
+            </button>
+          ))}
+          <input
+            className="field ml-auto w-full !py-2 !text-xs sm:w-56"
+            placeholder="Ad, task, fayl axtar..."
+            aria-label="Təhvillərdə axtar"
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+          />
+        </div>
 
-      <div className="mt-5 overflow-x-auto">
-        {/* Telefonda cədvəl əvəzinə kart siyahısı. */}
-        <ul className="space-y-3 md:hidden">
-          {visible.map(s => (
-            <li key={s.id}>
-              <button
-                className="w-full rounded-xl border border-slate-100 bg-slate-50 p-4 text-left hover:bg-slate-100"
-                onClick={() => setOpenId(s.id)}
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="truncate font-semibold">
+        <div className="mt-5 overflow-x-auto">
+          {/* Telefonda cədvəl əvəzinə kart siyahısı. */}
+          <ul className="space-y-3 md:hidden">
+            {visible.map(s => (
+              <li key={s.id}>
+                <button
+                  className="w-full rounded-xl border border-slate-100 bg-slate-50 p-4 text-left hover:bg-slate-100"
+                  onClick={() => setOpenId(s.id)}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold">
+                        {s.studentName || (
+                          <span className="text-slate-400">Ad yoxdur</span>
+                        )}
+                      </p>
+                      <p className="truncate text-xs text-slate-400">
+                        {s.studentEmail || `#${s.studentId}`}
+                      </p>
+                    </div>
+                    <Badge tone={s.status === "reviewed" ? "green" : "amber"}>
+                      {s.status === "reviewed"
+                        ? "Qiymətləndirilib"
+                        : "Gözləyir"}
+                    </Badge>
+                  </div>
+                  <p className="mt-2 line-clamp-2 text-sm">
+                    {taskTitle(s.taskId)}
+                  </p>
+                  <div className="mt-2 flex items-center justify-between gap-3 text-xs text-slate-500">
+                    <span>{formatDateTime(s.submittedAt)}</span>
+                    <span className="font-semibold text-slate-700">
+                      {s.grade !== null
+                        ? `${s.grade}/10`
+                        : s.status === "reviewed"
+                          ? "—"
+                          : "Qiymət ver →"}
+                    </span>
+                  </div>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <table className="hidden w-full min-w-[560px] text-left text-sm md:table">
+            <thead className="border-b border-slate-100 text-xs text-slate-400">
+              <tr>
+                <th className="pb-3">Tələbə</th>
+                <th className="pb-3">Task</th>
+                <th className="pb-3">Təhvil</th>
+                <th className="pb-3">Vəziyyət</th>
+                <th className="pb-3">Qiymət</th>
+                <th className="pb-3">
+                  <span className="sr-only">Əməliyyat</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {visible.map(s => (
+                <tr
+                  key={s.id}
+                  className="cursor-pointer border-b border-slate-50 hover:bg-slate-50"
+                  onClick={() => setOpenId(s.id)}
+                >
+                  <td className="py-3">
+                    <p className="font-semibold">
                       {s.studentName || (
                         <span className="text-slate-400">Ad yoxdur</span>
                       )}
                     </p>
-                    <p className="truncate text-xs text-slate-400">
+                    <p className="text-xs text-slate-400">
                       {s.studentEmail || `#${s.studentId}`}
                     </p>
-                  </div>
-                  <Badge tone={s.status === "reviewed" ? "green" : "amber"}>
-                    {s.status === "reviewed" ? "Qiymətləndirilib" : "Gözləyir"}
-                  </Badge>
-                </div>
-                <p className="mt-2 line-clamp-2 text-sm">
-                  {taskTitle(s.taskId)}
-                </p>
-                <div className="mt-2 flex items-center justify-between gap-3 text-xs text-slate-500">
-                  <span>{formatDateTime(s.submittedAt)}</span>
-                  <span className="font-semibold text-slate-700">
-                    {s.grade !== null
-                      ? `${s.grade}/10`
-                      : s.status === "reviewed"
-                        ? "—"
-                        : "Qiymət ver →"}
-                  </span>
-                </div>
-              </button>
-            </li>
-          ))}
-        </ul>
-        <table className="hidden w-full min-w-[560px] text-left text-sm md:table">
-          <thead className="border-b border-slate-100 text-xs text-slate-400">
-            <tr>
-              <th className="pb-3">Tələbə</th>
-              <th className="pb-3">Task</th>
-              <th className="pb-3">Təhvil</th>
-              <th className="pb-3">Vəziyyət</th>
-              <th className="pb-3">Qiymət</th>
-              <th className="pb-3">
-                <span className="sr-only">Əməliyyat</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {visible.map(s => (
-              <tr
-                key={s.id}
-                className="cursor-pointer border-b border-slate-50 hover:bg-slate-50"
-                onClick={() => setOpenId(s.id)}
-              >
-                <td className="py-3">
-                  <p className="font-semibold">
-                    {s.studentName || (
-                      <span className="text-slate-400">Ad yoxdur</span>
+                  </td>
+                  <td>{taskTitle(s.taskId)}</td>
+                  <td className="text-xs text-slate-500">
+                    {formatDateTime(s.submittedAt)}
+                  </td>
+                  <td>
+                    <Badge tone={s.status === "reviewed" ? "green" : "amber"}>
+                      {s.status === "reviewed"
+                        ? "Qiymətləndirilib"
+                        : "Gözləyir"}
+                    </Badge>
+                  </td>
+                  <td>
+                    {s.grade !== null ? (
+                      <b>{s.grade}/10</b>
+                    ) : (
+                      <span className="text-slate-400">—</span>
                     )}
-                  </p>
-                  <p className="text-xs text-slate-400">
-                    {s.studentEmail || `#${s.studentId}`}
-                  </p>
-                </td>
-                <td>{taskTitle(s.taskId)}</td>
-                <td className="text-xs text-slate-500">
-                  {formatDateTime(s.submittedAt)}
-                </td>
-                <td>
-                  <Badge tone={s.status === "reviewed" ? "green" : "amber"}>
-                    {s.status === "reviewed" ? "Qiymətləndirilib" : "Gözləyir"}
-                  </Badge>
-                </td>
-                <td>
-                  {s.grade !== null ? (
-                    <b>{s.grade}/10</b>
-                  ) : (
-                    <span className="text-slate-400">—</span>
-                  )}
-                </td>
-                <td className="text-right">
-                  <button
-                    className="rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700"
-                    onClick={e => {
-                      e.stopPropagation();
-                      setOpenId(s.id);
-                    }}
-                  >
-                    {s.status === "reviewed" ? "Bax" : "Qiymət ver"}
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {all.length === 0 && (
-          <p className="py-8 text-center text-sm text-slate-400">
-            Hələ təhvil yoxdur.
-          </p>
-        )}
-        {all.length > 0 && visible.length === 0 && (
-          <p className="py-8 text-center text-sm text-slate-400">
-            {filter === "submitted" && q === ""
-              ? "Qiymət gözləyən təhvil yoxdur."
-              : "Axtarışa uyğun təhvil yoxdur."}
-          </p>
-        )}
-        {all.length >= subLimit && (
-          <button
-            className="primary mx-auto mt-4 !py-2 !text-xs"
-            onClick={() => setSubLimit(v => v + 200)}
-          >
-            Daha çox yüklə
-          </button>
-        )}
-      </div>
-
-      <Sheet
-        open={!!openRow}
-        onOpenChange={o => {
-          if (!o) setOpenId(null);
-        }}
-      >
-        <SheetContent className="flex w-full flex-col bg-white sm:max-w-lg">
-          {openRow && (
-            <GradePanel
-              row={openRow}
-              taskTitle={taskTitle(openRow.taskId)}
-              position={idx >= 0 ? idx + 1 : 1}
-              total={Math.max(visible.length, 1)}
-              onPrev={prevRow ? () => setOpenId(prevRow.id) : null}
-              onNext={nextRow ? () => setOpenId(nextRow.id) : null}
-              onClose={() => setOpenId(null)}
-            />
+                  </td>
+                  <td className="text-right">
+                    <button
+                      className="rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700"
+                      onClick={e => {
+                        e.stopPropagation();
+                        setOpenId(s.id);
+                      }}
+                    >
+                      {s.status === "reviewed" ? "Bax" : "Qiymət ver"}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {all.length === 0 && (
+            <p className="py-8 text-center text-sm text-slate-400">
+              Hələ təhvil yoxdur.
+            </p>
           )}
-        </SheetContent>
-      </Sheet>
-    </Card>
+          {all.length > 0 && visible.length === 0 && (
+            <p className="py-8 text-center text-sm text-slate-400">
+              {filter === "submitted" && q === ""
+                ? "Qiymət gözləyən təhvil yoxdur."
+                : "Axtarışa uyğun təhvil yoxdur."}
+            </p>
+          )}
+          {all.length >= subLimit && (
+            <button
+              className="primary mx-auto mt-4 !py-2 !text-xs"
+              onClick={() => setSubLimit(v => v + 200)}
+            >
+              Daha çox yüklə
+            </button>
+          )}
+        </div>
+
+        <Sheet
+          open={!!openRow}
+          onOpenChange={o => {
+            if (!o) setOpenId(null);
+          }}
+        >
+          <SheetContent className="flex w-full flex-col bg-white sm:max-w-lg">
+            {openRow && (
+              <GradePanel
+                row={openRow}
+                taskTitle={taskTitle(openRow.taskId)}
+                position={idx >= 0 ? idx + 1 : 1}
+                total={Math.max(visible.length, 1)}
+                onPrev={prevRow ? () => setOpenId(prevRow.id) : null}
+                onNext={nextRow ? () => setOpenId(nextRow.id) : null}
+                onClose={() => setOpenId(null)}
+              />
+            )}
+          </SheetContent>
+        </Sheet>
+      </Card>
+    </>
   );
 }

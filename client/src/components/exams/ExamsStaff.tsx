@@ -553,7 +553,7 @@ function ResultsSection({
           )}
           <div className="mt-5 overflow-x-auto">
             <table className="stack-table w-full min-w-[640px] text-left text-sm">
-              <thead className="text-xs uppercase text-slate-400">
+              <thead className="text-xs text-slate-400">
                 <tr>
                   <th className="pb-3">Tələbə</th>
                   <th className="pb-3">Vəziyyət</th>
@@ -588,9 +588,9 @@ function ResultsSection({
                     <td data-label="Nəticə">
                       {a.result ? (
                         a.result.passed ? (
-                          <Badge tone="green">Keçdi ✅</Badge>
+                          <Badge tone="green">Keçdi</Badge>
                         ) : (
-                          <Badge tone="red">Kəsildi ❌</Badge>
+                          <Badge tone="red">Kəsildi</Badge>
                         )
                       ) : (
                         "—"

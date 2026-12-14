@@ -38,13 +38,10 @@ export default function Login() {
           </div>
           <div>
             <b className="block text-slate-950">ZERO DAY</b>
-            <span className="text-xs text-slate-500">STUDENT INTRANET</span>
+            <span className="text-xs text-slate-500">Tələbə intraneti</span>
           </div>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-[0_8px_30px_rgba(15,23,42,.05)]">
-          <p className="mb-2 text-xs font-bold uppercase tracking-[.2em] text-emerald-600">
-            {mode === "login" ? "Secure access" : "New member"}
-          </p>
           <h1 className="text-3xl font-bold tracking-tight text-slate-950">
             {mode === "login" ? "Daxil ol" : "Qeydiyyat"}
           </h1>

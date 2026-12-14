@@ -154,7 +154,7 @@ export default function Home() {
             </div>
             <div>
               <b className="block tracking-wide">ZERO DAY</b>
-              <span className="text-[10px] text-slate-400">INTRANET / 01</span>
+              <span className="text-xs text-slate-400">İntranet</span>
             </div>
           </div>
           <button
@@ -166,10 +166,7 @@ export default function Home() {
           </button>
         </div>
         <div className="mt-8 rounded-2xl border border-slate-800 bg-slate-900/70 p-4 lg:mt-12">
-          <p className="text-[10px] font-bold uppercase tracking-[.18em] text-emerald-400">
-            Current member
-          </p>
-          <p className="mt-2 font-semibold">{user.name || "Zero Day üzvü"}</p>
+          <p className="font-semibold">{user.name || "Zero Day üzvü"}</p>
           <p className="mt-1 truncate text-xs text-slate-400">{user.email}</p>
         </div>
         <nav className="mt-6 space-y-1.5 lg:mt-8 lg:space-y-2">
@@ -248,10 +245,7 @@ export default function Home() {
             <Menu size={22} />
           </button>
           <div className="min-w-0 flex-1">
-            <p className="hidden text-xs font-bold uppercase tracking-[.18em] text-emerald-600 md:block">
-              Zero Day / Workspace
-            </p>
-            <h1 className="truncate text-lg font-bold md:mt-1 md:text-xl">
+            <h1 className="truncate text-lg font-bold md:text-xl">
               {titles[tab] ?? tab}
             </h1>
           </div>

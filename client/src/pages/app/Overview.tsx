@@ -8,7 +8,7 @@ import {
   Users,
 } from "lucide-react";
 import { Badge, Card } from "@/components/Panel";
-import { deadlineInfo, formatDateTime } from "@/lib/dates";
+import { deadlineInfo, formatDateTime, splitLessons } from "@/lib/dates";
 import { trpc } from "@/lib/trpc";
 import { DashFallback, type PageProps } from "./shared";
 
@@ -66,6 +66,53 @@ type SubLite = {
   taskTitle?: string | null;
 };
 type TaskLite = { id: number; title: string; dueAt: Date | string | null };
+type LessonLite = {
+  id: number;
+  title: string;
+  startsAt: Date | string;
+  endsAt: Date | string;
+  room: string | null;
+};
+
+// Afiş: ən yaxın hadisə. `task` yalnız son tarix dərsdən tez olanda verilir.
+function NextUp({
+  lesson,
+  task,
+  onOpenTasks,
+}: {
+  lesson?: LessonLite;
+  task?: TaskLite;
+  onOpenTasks: () => void;
+}) {
+  let title = "Yaxın vaxtda dərs və ya son tarix yoxdur";
+  let detail = "";
+  if (task) {
+    title = task.title;
+    detail = `Son tarix: ${formatDateTime(task.dueAt)} (${deadlineInfo(task.dueAt)?.label})`;
+  } else if (lesson) {
+    title = lesson.title;
+    const when =
+      new Date(lesson.startsAt).getTime() <= Date.now()
+        ? "Dərs davam edir"
+        : `Növbəti dərs: ${formatDateTime(lesson.startsAt)}`;
+    detail = `${when}, ${lesson.room || "Onlayn"}`;
+  }
+  return (
+    <section className="theme-fixed rounded-2xl bg-slate-950 p-6 text-white md:p-8">
+      <h2 className="text-2xl font-bold tracking-tight md:text-3xl">{title}</h2>
+      {detail && <p className="mt-2 text-sm text-emerald-400">{detail}</p>}
+      {task && (
+        <button
+          onClick={onOpenTasks}
+          className="mt-4 inline-flex items-center gap-1 text-sm font-bold"
+        >
+          Tapşırıqlara keç
+          <ArrowRight size={14} />
+        </button>
+      )}
+    </section>
+  );
+}
 
 export default function Overview({ isStaff, navigate }: PageProps) {
   const dash = trpc.dashboard.useQuery();
@@ -74,6 +121,24 @@ export default function Overview({ isStaff, navigate }: PageProps) {
   const data = dash.data;
   const subs = (data.submissions ?? []) as SubLite[];
   const tasks = (data.tasks ?? []) as TaskLite[];
+  const lessons = splitLessons((data.lessons ?? []) as LessonLite[]).upcoming;
+  // Müəllimdə təhvillər bütün tələbələrindir, ona görə orada heç nə çıxarılmır.
+  const done = new Set(isStaff ? [] : subs.map(s => s.taskId));
+  const openDue = tasks
+    .filter(
+      t =>
+        t.dueAt && !done.has(t.id) && new Date(t.dueAt).getTime() > Date.now()
+    )
+    .sort(
+      (a, b) => new Date(a.dueAt!).getTime() - new Date(b.dueAt!).getTime()
+    );
+  const bannerTask =
+    openDue[0] &&
+    (!lessons[0] ||
+      new Date(openDue[0].dueAt!).getTime() <
+        new Date(lessons[0].startsAt).getTime())
+      ? openDue[0]
+      : undefined;
   const actions: Action[] = [];
   if (isStaff) {
     const pending = subs.filter(s => s.status === "submitted").length;
@@ -136,23 +201,15 @@ export default function Overview({ isStaff, navigate }: PageProps) {
         onClick: () => navigate("exams"),
       });
     }
-    const done = new Set(subs.map(s => s.taskId));
-    const upcoming = tasks
-      .filter(
-        t =>
-          t.dueAt && !done.has(t.id) && new Date(t.dueAt).getTime() > Date.now()
-      )
-      .sort(
-        (a, b) => new Date(a.dueAt!).getTime() - new Date(b.dueAt!).getTime()
-      );
-    if (upcoming.length) {
-      const first = upcoming[0];
+    // Afiş həmin tapşırığı göstərirsə, kartı təkrar etmirik.
+    if (openDue.length && !bannerTask) {
+      const first = openDue[0];
       const d = deadlineInfo(first.dueAt);
       actions.push({
         key: "due",
         tone: d?.tone === "green" ? "green" : "amber",
         icon: Clock3,
-        title: `${upcoming.length} tapşırıq təhvil gözləyir`,
+        title: `${openDue.length} tapşırıq təhvil gözləyir`,
         detail: `Ən yaxını: ${first.title} — ${d?.label ?? formatDateTime(first.dueAt)}`,
         cta: "Tapşırıqlara keç",
         onClick: () => navigate("tasks"),
@@ -174,26 +231,18 @@ export default function Overview({ isStaff, navigate }: PageProps) {
   }
   return (
     <>
-      <section className="theme-fixed rounded-3xl bg-slate-950 p-7 text-white md:p-10">
-        <p className="text-xs font-bold uppercase tracking-[.2em] text-emerald-400">
-          Focus / practice / ship
-        </p>
-        <h2 className="mt-4 text-3xl font-bold tracking-tight md:text-5xl">
-          Bilikdən nəticəyə.
-          <br />
-          <span className="text-emerald-400">Hər həftə bir addım.</span>
-        </h2>
-        <p className="mt-5 max-w-lg text-sm leading-7 text-slate-400">
-          Tapşırıqları tamamla, həllərini təqdim et və sessiyanı qaçırma.
-        </p>
-      </section>
+      <NextUp
+        lesson={lessons[0]}
+        task={bannerTask}
+        onOpenTasks={() => navigate("tasks")}
+      />
       <NextActions actions={actions} />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {(
           [
             ["Aktiv tapşırıq", data?.stats.tasks ?? 0, ClipboardCheck],
             ["Təhvil", data?.stats.submissions ?? 0, Upload],
-            ["Dərs sessiyası", data?.stats.lessons ?? 0, CalendarDays],
+            ["Dərs sessiyası", lessons.length, CalendarDays],
             ["Klub üzvü", data?.stats.students ?? 0, Users],
           ] as [string, number, typeof ClipboardCheck][]
         ).map(([label, value, Icon]) => {
@@ -264,34 +313,22 @@ export default function Overview({ isStaff, navigate }: PageProps) {
         <Card className="p-6">
           <h3 className="font-bold">Növbəti sessiyalar</h3>
           <div className="mt-5 space-y-3">
-            {(data?.lessons || [])
-              .slice(0, 3)
-              .map(
-                (l: {
-                  id: number;
-                  title: string;
-                  startsAt: Date | string;
-                  room: string | null;
-                }) => (
-                  <div
-                    key={l.id}
-                    className="flex gap-3 rounded-xl bg-slate-50 p-4"
-                  >
-                    <div className="grid size-10 place-items-center rounded-lg bg-white text-emerald-600">
-                      <Clock3 size={18} />
-                    </div>
-                    <div>
-                      <p className="font-semibold">{l.title}</p>
-                      <p className="mt-1 text-xs text-slate-500">
-                        {formatDateTime(l.startsAt)} — {l.room || "Onlayn"}
-                      </p>
-                    </div>
-                  </div>
-                )
-              )}
-            {!data?.lessons?.length && (
+            {lessons.slice(0, 3).map(l => (
+              <div key={l.id} className="flex gap-3 rounded-xl bg-slate-50 p-4">
+                <div className="grid size-10 place-items-center rounded-lg bg-white text-emerald-600">
+                  <Clock3 size={18} />
+                </div>
+                <div>
+                  <p className="font-semibold">{l.title}</p>
+                  <p className="mt-1 text-xs text-slate-500">
+                    {formatDateTime(l.startsAt)} — {l.room || "Onlayn"}
+                  </p>
+                </div>
+              </div>
+            ))}
+            {!lessons.length && (
               <p className="py-8 text-center text-sm text-slate-400">
-                Cədvəl boşdur.
+                Qarşıda dərs yoxdur.
               </p>
             )}
           </div>

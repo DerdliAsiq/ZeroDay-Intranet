@@ -110,22 +110,16 @@ function GradePanel({
 
       <div className="flex-1 space-y-5 overflow-y-auto px-4 py-2 text-sm">
         <div>
-          <p className="text-xs font-semibold uppercase text-slate-400">
-            Tapşırıq
-          </p>
+          <p className="text-xs font-semibold text-slate-400">Tapşırıq</p>
           <p className="mt-1 font-semibold">{taskTitle}</p>
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <p className="text-xs font-semibold uppercase text-slate-400">
-              Təhvil vaxtı
-            </p>
+            <p className="text-xs font-semibold text-slate-400">Təhvil vaxtı</p>
             <p className="mt-1">{formatDateTime(row.submittedAt)}</p>
           </div>
           <div>
-            <p className="text-xs font-semibold uppercase text-slate-400">
-              Vəziyyət
-            </p>
+            <p className="text-xs font-semibold text-slate-400">Vəziyyət</p>
             <p className="mt-1">
               {graded ? (
                 <Badge tone="green">Qiymətləndirilib</Badge>
@@ -136,7 +130,7 @@ function GradePanel({
           </div>
         </div>
         <div>
-          <p className="text-xs font-semibold uppercase text-slate-400">Fayl</p>
+          <p className="text-xs font-semibold text-slate-400">Fayl</p>
           <div className="mt-1">
             {row.fileName && row.fileSize !== null ? (
               <DownloadButton id={row.id} fileName={row.fileName} />
@@ -203,7 +197,7 @@ function GradePanel({
         </button>
         {onNext && (
           <button
-            className="rounded-xl bg-slate-100 px-4 text-sm font-semibold text-slate-700 disabled:opacity-40"
+            className="secondary text-sm"
             disabled={!valid || review.isPending}
             onClick={() => save(false)}
           >
@@ -407,7 +401,7 @@ export default function Manage() {
         {all.length > 0 && visible.length === 0 && (
           <p className="py-8 text-center text-sm text-slate-400">
             {filter === "submitted" && q === ""
-              ? "Qiymət gözləyən təhvil yoxdur 🎉"
+              ? "Qiymət gözləyən təhvil yoxdur."
               : "Axtarışa uyğun təhvil yoxdur."}
           </p>
         )}

@@ -3,7 +3,14 @@ import { trpc } from "@/lib/trpc";
 import { Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
 import ConfirmButton from "./ConfirmButton";
-import { SkeletonLines } from "./Panel";
+import { Card, SkeletonLines } from "./Panel";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "./ui/dialog";
 
 const ROLE_LABELS: Record<string, string> = {
   admin: "Administrator",
@@ -101,6 +108,7 @@ export default function AdminUsers() {
   });
   const [resetId, setResetId] = useState<number | null>(null);
   const [resetPw, setResetPw] = useState("");
+  const [creating, setCreating] = useState(false);
 
   const create = trpc.admin.createUser.useMutation({
     onSuccess: () => {
@@ -112,6 +120,7 @@ export default function AdminUsers() {
         password: "",
         role: "student",
       });
+      setCreating(false);
       users.refetch();
     },
     onError: e => toast.error(e.message),
@@ -193,7 +202,7 @@ export default function AdminUsers() {
 
   return (
     <div className="grid grid-cols-1 gap-6">
-      <div className="rounded-2xl border border-slate-200 bg-white p-6">
+      <Card className="p-6">
         <h3 className="font-bold">İxtisaslar</h3>
         <div className="mt-4 flex gap-2">
           <input
@@ -225,7 +234,7 @@ export default function AdminUsers() {
                 }
               />
               <button
-                className="rounded-lg bg-slate-200 px-3 py-1.5 text-xs font-semibold"
+                className="secondary bg-slate-200"
                 onClick={() =>
                   renameSpecialty.mutate({
                     id: s.id,
@@ -237,7 +246,7 @@ export default function AdminUsers() {
               </button>
               <ConfirmButton
                 onConfirm={() => removeSpecialty.mutate({ id: s.id })}
-                className="rounded-lg bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-600"
+                className="danger"
                 armedClassName="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-bold text-white"
                 pending={removeSpecialty.isPending}
               >
@@ -251,9 +260,9 @@ export default function AdminUsers() {
             </p>
           )}
         </div>
-      </div>
+      </Card>
 
-      <div className="rounded-2xl border border-slate-200 bg-white p-6">
+      <Card className="p-6">
         <h3 className="font-bold">
           Təsdiq gözləyən hesablar ({pending.data?.length ?? 0})
         </h3>
@@ -319,7 +328,7 @@ export default function AdminUsers() {
                         Təsdiqlə
                       </button>
                       <button
-                        className="rounded-lg bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-100 disabled:opacity-40"
+                        className="danger"
                         disabled={reject.isPending}
                         onClick={() => reject.mutate({ id: u.id })}
                       >
@@ -346,70 +355,84 @@ export default function AdminUsers() {
             </button>
           )}
         </div>
-      </div>
+      </Card>
 
-      <div className="rounded-2xl border border-slate-200 bg-white p-6">
-        <h3 className="font-bold">Yeni istifadəçi</h3>
-        <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
-          <input
-            className="field"
-            placeholder="Ad və soyad"
-            aria-label="Ad və soyad"
-            value={form.name}
-            onChange={e => setForm({ ...form, name: e.target.value })}
-          />
-          <input
-            className="field"
-            placeholder="İstifadəçi adı (istəyə bağlı)"
-            aria-label="İstifadəçi adı (istəyə bağlı)"
-            value={form.username}
-            onChange={e => setForm({ ...form, username: e.target.value })}
-          />
-          <input
-            className="field"
-            placeholder="Email (istəyə bağlı)"
-            aria-label="Email (istəyə bağlı)"
-            type="email"
-            value={form.email}
-            onChange={e => setForm({ ...form, email: e.target.value })}
-          />
-          <PasswordField
-            placeholder="Şifrə (min 10: Aa1!...)"
-            value={form.password}
-            onChange={v => setForm({ ...form, password: v })}
-          />
-          <select
-            className="field"
-            value={form.role}
-            onChange={e =>
-              setForm({
-                ...form,
-                role: e.target.value as "admin" | "mentor" | "student",
-              })
-            }
-          >
-            <option value="student">Tələbə</option>
-            <option value="mentor">Mentor</option>
-            <option value="admin">Administrator</option>
-          </select>
-          <button
-            className="primary md:col-span-2"
-            onClick={() =>
-              create.mutate({
-                ...form,
-                email: form.email.trim() || undefined,
-                username: form.username.trim() || undefined,
-              })
-            }
-            disabled={create.isPending}
-          >
-            {create.isPending ? "Yaradılır..." : "İstifadəçi yarat"}
+      <Dialog open={creating} onOpenChange={setCreating}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto bg-white sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Yeni istifadəçi</DialogTitle>
+            <DialogDescription>
+              Admin yaratdığı hesab dərhal təsdiqlənmiş olur.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
+            <input
+              className="field"
+              placeholder="Ad və soyad"
+              aria-label="Ad və soyad"
+              value={form.name}
+              onChange={e => setForm({ ...form, name: e.target.value })}
+            />
+            <input
+              className="field"
+              placeholder="İstifadəçi adı (istəyə bağlı)"
+              aria-label="İstifadəçi adı (istəyə bağlı)"
+              value={form.username}
+              onChange={e => setForm({ ...form, username: e.target.value })}
+            />
+            <input
+              className="field"
+              placeholder="Email (istəyə bağlı)"
+              aria-label="Email (istəyə bağlı)"
+              type="email"
+              value={form.email}
+              onChange={e => setForm({ ...form, email: e.target.value })}
+            />
+            <PasswordField
+              placeholder="Şifrə (min 10: Aa1!...)"
+              value={form.password}
+              onChange={v => setForm({ ...form, password: v })}
+            />
+            <select
+              className="field"
+              value={form.role}
+              onChange={e =>
+                setForm({
+                  ...form,
+                  role: e.target.value as "admin" | "mentor" | "student",
+                })
+              }
+            >
+              <option value="student">Tələbə</option>
+              <option value="mentor">Mentor</option>
+              <option value="admin">Administrator</option>
+            </select>
+            <button
+              className="primary md:col-span-2"
+              onClick={() =>
+                create.mutate({
+                  ...form,
+                  email: form.email.trim() || undefined,
+                  username: form.username.trim() || undefined,
+                })
+              }
+              disabled={create.isPending}
+            >
+              {create.isPending ? "Yaradılır..." : "İstifadəçi yarat"}
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Card className="p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h3 className="font-bold">
+            İstifadəçilər ({users.data?.length ?? 0})
+          </h3>
+          <button className="primary" onClick={() => setCreating(true)}>
+            Yeni istifadəçi
           </button>
         </div>
-      </div>
-
-      <div className="rounded-2xl border border-slate-200 bg-white p-6">
-        <h3 className="font-bold">İstifadəçilər ({users.data?.length ?? 0})</h3>
         <div className="mt-4 overflow-x-auto">
           <table className="stack-table w-full text-left text-sm">
             <thead className="border-b border-slate-100 text-xs text-slate-400">
@@ -490,7 +513,7 @@ export default function AdminUsers() {
                   <td className="py-3">
                     <div className="flex flex-wrap gap-2">
                       <button
-                        className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold hover:bg-slate-200"
+                        className="secondary"
                         onClick={() =>
                           setResetId(resetId === u.id ? null : u.id)
                         }
@@ -499,7 +522,7 @@ export default function AdminUsers() {
                       </button>
                       <ConfirmButton
                         onConfirm={() => remove.mutate({ id: u.id })}
-                        className="rounded-lg bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-100"
+                        className="danger"
                         armedClassName="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-bold text-white"
                         pending={remove.isPending}
                         confirmText="Bəli, silinsin (tapşırıq və imtahanları sizə keçir)"
@@ -559,7 +582,7 @@ export default function AdminUsers() {
             </button>
           )}
         </div>
-      </div>
+      </Card>
     </div>
   );
 }

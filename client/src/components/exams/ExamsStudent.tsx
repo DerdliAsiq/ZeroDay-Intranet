@@ -12,7 +12,7 @@ type Outputs = inferRouterOutputs<AppRouter>["exams"];
 type ExamResult = NonNullable<Outputs["attempt"]["result"]>;
 const LETTERS = "ABCDE";
 
-// "73.3% (22/30) — Keçdi ✅"
+// "73.3% (22/30) — Keçdi"
 export function ResultLine({
   result,
   big = false,
@@ -25,7 +25,7 @@ export function ResultLine({
       className={`${big ? "text-3xl" : "text-sm"} font-bold ${result.passed ? "text-emerald-700" : "text-rose-700"}`}
     >
       {result.percent}% ({result.score}/{result.maxScore}) —{" "}
-      {result.passed ? "Keçdi ✅" : "Kəsildi ❌"}
+      {result.passed ? "Keçdi" : "Kəsildi"}
     </p>
   );
 }
@@ -180,7 +180,7 @@ function ExamRunner({
 
   return (
     <div className="space-y-6">
-      <div className="sticky top-20 z-10 -mx-1 rounded-2xl border border-slate-200 bg-white/95 p-4 shadow-sm backdrop-blur">
+      <div className="sticky top-16 md:top-20 z-10-mx-1 rounded-2xl border border-slate-200 bg-white/95 p-4 shadow-sm backdrop-blur">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="font-bold">{d.exam.title}</p>

@@ -45,6 +45,20 @@ export function deadlineInfo(
   return { label: `${days} gün qaldı`, tone: days <= 2 ? "amber" : "green" };
 }
 
+// Dərsləri ayırır: endsAt keçibsə "past" (ən yenisi birinci), davam edən dərs hələ "upcoming" sayılır.
+export function splitLessons<T extends { endsAt: Date | string }>(
+  lessons: T[],
+  now = Date.now()
+) {
+  const upcoming: T[] = [];
+  const past: T[] = [];
+  for (const l of lessons) {
+    if (new Date(l.endsAt).getTime() > now) upcoming.push(l);
+    else past.unshift(l);
+  }
+  return { upcoming, past };
+}
+
 export function formatTime(value: Date | string | null | undefined): string {
   return value
     ? new Date(value).toLocaleTimeString("az-AZ", {

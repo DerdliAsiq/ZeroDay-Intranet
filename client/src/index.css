@@ -64,6 +64,15 @@ button { cursor: pointer; }
 .primary { display:flex; align-items:center; justify-content:center; gap:8px; border-radius:12px; background:var(--color-slate-950); color:var(--color-white); padding:12px 16px; font-size:13px; font-weight:700; transition:160ms ease; }
 .primary:disabled { opacity:.45; cursor:not-allowed; }
 .primary:hover:not(:disabled) { background:#10b981; color:#022c22; }
+/* İkinci dərəcəli və silmə düymələri. components qatında: Tailwind sinifləri üstünə yaza bilsin. */
+@layer components {
+  .secondary, .danger { display:inline-flex; align-items:center; justify-content:center; gap:8px; border-radius:12px; padding:8px 14px; font-size:12px; font-weight:600; transition:160ms ease; }
+  .secondary { background:var(--color-slate-100); color:var(--color-slate-700); }
+  .secondary:hover:not(:disabled) { background:var(--color-slate-200); }
+  .danger { background:var(--color-red-50); color:var(--color-red-600); }
+  .danger:hover:not(:disabled) { background:var(--color-red-100); }
+  .secondary:disabled, .danger:disabled { opacity:.4; cursor:not-allowed; }
+}
 ::selection { background:#a7f3d0; color:#064e3b; }
 
 /* Telefonda cədvəli kart siyahısına çevirir: hər sətir bir kart, sütun adı td-nin data-label-indən. */

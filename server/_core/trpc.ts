@@ -1,4 +1,4 @@
-import { NOT_ADMIN_ERR_MSG, UNAUTHED_ERR_MSG } from '@shared/const';
+import { NOT_ADMIN_ERR_MSG, UNAUTHED_ERR_MSG } from "@shared/const";
 import { initTRPC, TRPCError } from "@trpc/server";
 import superjson from "superjson";
 import { ZodError } from "zod";
@@ -23,17 +23,25 @@ const FRIENDLY_BY_PROCEDURE: Record<string, Record<string, string>> = {
   "badges.create": { name: "Rozet adı 2-40 simvol olmalıdır" },
 };
 
-export function friendlyInputMessage(error: unknown, path?: string): string | null {
+export function friendlyInputMessage(
+  error: unknown,
+  path?: string
+): string | null {
   if (error instanceof ZodError && error.issues.length > 0) {
     const issue = error.issues[0];
     const field = String(issue.path[0] ?? "");
     const specific = path ? FRIENDLY_BY_PROCEDURE[path]?.[field] : undefined;
-    return specific ?? FRIENDLY_INPUT_MESSAGES[field] ?? "Daxil etdiyiniz məlumatları yoxlayın";
+    return (
+      specific ??
+      FRIENDLY_INPUT_MESSAGES[field] ??
+      "Daxil etdiyiniz məlumatları yoxlayın"
+    );
   }
   return null;
 }
 
-export const INTERNAL_ERR_MSG = "Server xətası baş verdi — bir az sonra yenidən cəhd edin";
+export const INTERNAL_ERR_MSG =
+  "Server xətası baş verdi — bir az sonra yenidən cəhd edin";
 
 const t = initTRPC.context<TrpcContext>().create({
   transformer: superjson,
@@ -41,7 +49,10 @@ const t = initTRPC.context<TrpcContext>().create({
     const message = friendlyInputMessage(error.cause, path);
     if (message) return { ...shape, message };
     // Gözlənilməz xətanın mətni (məs. "Failed query: select ... params: ...") istifadəçiyə getmir.
-    if (error.code === "INTERNAL_SERVER_ERROR" && process.env.NODE_ENV === "production") {
+    if (
+      error.code === "INTERNAL_SERVER_ERROR" &&
+      process.env.NODE_ENV === "production"
+    ) {
       const { stack: _stack, ...data } = shape.data;
       return { ...shape, message: INTERNAL_ERR_MSG, data };
     }
@@ -85,36 +96,43 @@ const auditStaff = t.middleware(async opts => {
 
 export const protectedProcedure = t.procedure.use(requireUser).use(auditStaff);
 
-export const adminProcedure = t.procedure.use(
-  t.middleware(async opts => {
-    const { ctx, next } = opts;
+export const adminProcedure = t.procedure
+  .use(
+    t.middleware(async opts => {
+      const { ctx, next } = opts;
 
-    if (!ctx.user || ctx.user.role !== 'admin') {
-      throw new TRPCError({ code: "FORBIDDEN", message: NOT_ADMIN_ERR_MSG });
-    }
+      if (!ctx.user || ctx.user.role !== "admin") {
+        throw new TRPCError({ code: "FORBIDDEN", message: NOT_ADMIN_ERR_MSG });
+      }
 
-    return next({
-      ctx: {
-        ...ctx,
-        user: ctx.user,
-      },
-    });
-  }),
-).use(auditStaff);
+      return next({
+        ctx: {
+          ...ctx,
+          user: ctx.user,
+        },
+      });
+    })
+  )
+  .use(auditStaff);
 
-export const mentorProcedure = t.procedure.use(
-  t.middleware(async opts => {
-    const { ctx, next } = opts;
+export const mentorProcedure = t.procedure
+  .use(
+    t.middleware(async opts => {
+      const { ctx, next } = opts;
 
-    if (!ctx.user || (ctx.user.role !== 'admin' && ctx.user.role !== 'mentor')) {
-      throw new TRPCError({ code: "FORBIDDEN", message: NOT_ADMIN_ERR_MSG });
-    }
+      if (
+        !ctx.user ||
+        (ctx.user.role !== "admin" && ctx.user.role !== "mentor")
+      ) {
+        throw new TRPCError({ code: "FORBIDDEN", message: NOT_ADMIN_ERR_MSG });
+      }
 
-    return next({
-      ctx: {
-        ...ctx,
-        user: ctx.user,
-      },
-    });
-  }),
-).use(auditStaff);
+      return next({
+        ctx: {
+          ...ctx,
+          user: ctx.user,
+        },
+      });
+    })
+  )
+  .use(auditStaff);

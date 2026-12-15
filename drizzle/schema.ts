@@ -109,6 +109,31 @@ export const resources = pgTable("resources", {
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 });
 
+// Mentorun təyin etdiyi rozet çeşidi. Görünüş yalnız açar kimi saxlanır (shared/badges.ts).
+export const badges = pgTable("badges", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 40 }).notNull(),
+  description: varchar("description", { length: 200 }),
+  color: varchar("color", { length: 16 }).notNull(),
+  shape: varchar("shape", { length: 16 }).notNull(),
+  // restrict: ixtisas silinəndə rozet "ümumi" olub hamıya açılmasın.
+  specialtyId: integer("specialtyId").references(() => specialties.id, { onDelete: "restrict" }),
+  // Yaradan silinsə çeşid qalır.
+  createdBy: integer("createdBy").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export const badgeAwards = pgTable("badge_awards", {
+  id: serial("id").primaryKey(),
+  badgeId: integer("badgeId").notNull().references(() => badges.id, { onDelete: "cascade" }),
+  studentId: integer("studentId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  awardedBy: integer("awardedBy").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (table) => ({
+  // Eyni rozet eyni tələbəyə bir dəfə verilir.
+  once: uniqueIndex("badge_awards_badge_student").on(table.badgeId, table.studentId),
+}));
+
 // Heyət əməliyyatlarının jurnalı. actorId-də xarici açar yoxdur: istifadəçi silinsə də qeyd qalır.
 export const auditLog = pgTable("audit_log", {
   id: serial("id").primaryKey(),
@@ -201,6 +226,8 @@ export type Submission = typeof submissions.$inferSelect;
 export type Lesson = typeof lessons.$inferSelect;
 export type InsertTask = typeof tasks.$inferInsert;
 export type InsertResource = typeof resources.$inferInsert;
+export type InsertBadge = typeof badges.$inferInsert;
+export type InsertBadgeAward = typeof badgeAwards.$inferInsert;
 export type InsertLesson = typeof lessons.$inferInsert;
 export type InsertSubmission = typeof submissions.$inferInsert;
 export type Exam = typeof exams.$inferSelect;

@@ -1,5 +1,7 @@
 import {
   createAuditEntry,
+  getBadgeAwardById,
+  getBadgeById,
   getExamById,
   getLessonById,
   getResourceById,
@@ -24,6 +26,8 @@ const SAFE_FIELDS = [
   "specialtyIds",
   "visible",
   "presentIds",
+  "badgeId",
+  "studentId",
 ];
 // Heç nəyi dəyişməyən mutasiyalar (yalnız önizləmə).
 const IGNORED = new Set(["exams.parseWord"]);
@@ -40,9 +44,33 @@ const isSmall = (v: unknown) =>
   (typeof v === "string" && v.length <= 240) ||
   (Array.isArray(v) && v.length <= 5000 && v.every(Number.isFinite));
 
+const positiveId = (v: unknown) =>
+  Number.isInteger(Number(v)) && Number(v) > 0 ? Number(v) : null;
+
+// Rozet: "Tələbə — Rozet". Vermədə id-lər girişdədir, geri almada isə rozet qeydindən oxunur.
+async function badgeTarget(path: string, input: Input) {
+  let studentId = positiveId(input.studentId);
+  let badgeId = positiveId(input.badgeId);
+  const id = positiveId(input.id);
+  if (path === "badges.remove")
+    return id ? ((await getBadgeById(id))?.name ?? null) : null;
+  if (path === "badges.revoke" && id) {
+    const award = await getBadgeAwardById(id);
+    studentId = award?.studentId ?? null;
+    badgeId = award?.badgeId ?? null;
+  }
+  if (!studentId || !badgeId) return null;
+  const [student, badge] = await Promise.all([
+    getUserById(studentId),
+    getBadgeById(badgeId),
+  ]);
+  return `${student?.name ?? "?"} — ${badge?.name ?? "?"}`;
+}
+
 // Silinməzdən əvvəl oxunur ki, jurnalda nömrə yox, ad qalsın.
 async function targetName(path: string, input: Input) {
   const [group] = path.split(".");
+  if (group === "badges") return badgeTarget(path, input);
   const id = Number(input.userId ?? input.id);
   if (!Number.isInteger(id) || id <= 0) return null;
   if (group === "admin" || path === "specialties.setForUser") {

@@ -11,6 +11,10 @@ vi.mock("./db", async importOriginal => {
     createUser: vi.fn(async (v: unknown) => v),
     deleteUserCascade: vi.fn(),
     getResourceById: vi.fn(),
+    getBadgeById: vi.fn(),
+    getBadgeAwardById: vi.fn(),
+    createBadgeAward: vi.fn(),
+    deleteBadgeAward: vi.fn(),
     deleteResource: vi.fn(),
     createResource: vi.fn(),
     countPendingResources: vi.fn(async () => 0),
@@ -91,6 +95,34 @@ describe("denetim jurnalı", () => {
       action: "resources.remove",
       target: "OWASP",
     });
+  });
+
+  it("rozet vermək və geri almaq tələbə və rozet adı ilə yazılır", async () => {
+    vi.mocked(db.getBadgeById).mockResolvedValue({
+      id: 4,
+      name: "Ayın tələbəsi",
+      specialtyId: 7,
+    } as never);
+    vi.mocked(db.getUserById).mockResolvedValue({
+      id: 9,
+      name: "Tural Həsənov",
+      role: "student",
+    } as never);
+    vi.mocked(db.getBadgeAwardById).mockResolvedValue({
+      id: 11,
+      badgeId: 4,
+      studentId: 9,
+    } as never);
+    await call(3, "mentor").badges.award({ badgeId: 4, studentId: 9 });
+    await call(3, "mentor").badges.revoke({ id: 11 });
+    expect(entries()).toMatchObject([
+      {
+        action: "badges.award",
+        target: "Tural Həsənov — Ayın tələbəsi",
+        detail: { badgeId: 4, studentId: 9 },
+      },
+      { action: "badges.revoke", target: "Tural Həsənov — Ayın tələbəsi" },
+    ]);
   });
 
   it("tələbə əməliyyatı, sorğu və rədd edilən əməliyyat yazılmır", async () => {

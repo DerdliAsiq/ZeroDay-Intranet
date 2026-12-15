@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import { Badge, Card } from "@/components/Panel";
+import BadgeManager from "@/components/BadgeManager";
 import ProgressSummary from "@/components/ProgressSummary";
 import { type RubricItem } from "@/components/RubricBreakdown";
 import {
@@ -339,6 +340,7 @@ export default function Manage() {
           <ProgressSummary key={studentId} studentId={studentId} />
         )}
       </Card>
+      <BadgeManager studentId={studentId} />
       <Card className="p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="font-bold">Təhvillər və qiymətləndirmə</h3>

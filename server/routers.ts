@@ -6,6 +6,12 @@ import {
   MAX_UPLOAD_MB,
   SESSION_MS,
 } from "@shared/const";
+import {
+  BADGE_COLORS,
+  BADGE_SHAPES,
+  MAX_BADGE_TYPES,
+  type BadgeColor,
+} from "@shared/badges";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { hashPassword, signSession, verifyPassword } from "./_core/auth";
@@ -32,7 +38,16 @@ import {
 import {
   addUserSpecialty,
   approveResource,
+  countBadges,
   countPendingResources,
+  createBadge,
+  createBadgeAward,
+  deleteBadge,
+  deleteBadgeAward,
+  getBadgeAwardById,
+  getBadgeById,
+  listBadges,
+  listStudentBadges,
   createResource,
   deleteResource,
   getResourceById,
@@ -174,6 +189,30 @@ async function requireResource(id: number) {
   if (!resource)
     throw new TRPCError({ code: "NOT_FOUND", message: "Resurs tapılmadı" });
   return resource;
+}
+
+async function requireBadge(id: number) {
+  const badge = await getBadgeById(id);
+  if (!badge)
+    throw new TRPCError({ code: "NOT_FOUND", message: "Rozet tapılmadı" });
+  return badge;
+}
+
+// Mentor yalnız ortaq ixtisası olan tələbə ilə işləyir; admin hamı ilə.
+async function assertStudentInScope(
+  user: { id: number; role: string },
+  studentId: number
+) {
+  const ok = await canSeeStudentWork(
+    user,
+    { specialtyId: null, createdBy: null },
+    () => getUserSpecialtyIds(studentId)
+  );
+  if (!ok)
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: "Bu tələbə sizin ixtisasınıza aid deyil",
+    });
 }
 
 async function requireUser(id: number) {
@@ -1115,6 +1154,95 @@ export const appRouter = router({
         await deleteResource(input.id);
         return { success: true } as const;
       }),
+  }),
+  badges: router({
+    // Tələbə yalnız öz rozetlərini görür (giriş yoxdur: başqasının id-si verilə bilməz).
+    mine: protectedProcedure.query(({ ctx }) => listStudentBadges(ctx.user.id)),
+    list: mentorProcedure.query(async ({ ctx }) =>
+      listBadges(await scopeFor(ctx.user))
+    ),
+    create: mentorProcedure
+      .input(
+        z.object({
+          name: z.string().trim().min(2).max(40),
+          description: z.string().trim().max(200).optional(),
+          color: z.enum(
+            Object.keys(BADGE_COLORS) as [BadgeColor, ...BadgeColor[]]
+          ),
+          shape: z.enum(BADGE_SHAPES),
+          specialtyId: z.number().int().nullable().optional(),
+        })
+      )
+      .mutation(async ({ ctx, input }) => {
+        if ((await countBadges()) >= MAX_BADGE_TYPES)
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: `Ən çox ${MAX_BADGE_TYPES} rozet çeşidi ola bilər`,
+          });
+        await createBadge({
+          name: input.name,
+          description: input.description || null,
+          color: input.color,
+          shape: input.shape,
+          specialtyId: await resolveCreateSpecialty(
+            ctx.user,
+            input.specialtyId
+          ),
+          createdBy: ctx.user.id,
+        });
+        return { success: true } as const;
+      }),
+    remove: mentorProcedure.input(idInput).mutation(async ({ ctx, input }) => {
+      await assertCanModify(ctx.user, await requireBadge(input.id));
+      await deleteBadge(input.id);
+      return { success: true } as const;
+    }),
+    forStudent: mentorProcedure
+      .input(z.object({ studentId: ID }))
+      .query(async ({ ctx, input }) => {
+        await assertStudentInScope(ctx.user, input.studentId);
+        return listStudentBadges(input.studentId);
+      }),
+    award: mentorProcedure
+      .input(z.object({ badgeId: ID, studentId: ID }))
+      .mutation(async ({ ctx, input }) => {
+        const badge = await requireBadge(input.badgeId);
+        await assertSpecialtyScope(
+          ctx.user,
+          badge.specialtyId,
+          "Bu rozet sizin ixtisasınıza aid deyil"
+        );
+        const student = await requireUser(input.studentId);
+        if (student.role !== "student")
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "Rozet yalnız tələbəyə verilir",
+          });
+        await assertStudentInScope(ctx.user, input.studentId);
+        try {
+          await createBadgeAward({
+            badgeId: input.badgeId,
+            studentId: input.studentId,
+            awardedBy: ctx.user.id,
+          });
+        } catch (e) {
+          if (isUniqueViolation(e))
+            throw new TRPCError({
+              code: "CONFLICT",
+              message: "Bu tələbədə bu rozet artıq var",
+            });
+          throw e;
+        }
+        return { success: true } as const;
+      }),
+    revoke: mentorProcedure.input(idInput).mutation(async ({ ctx, input }) => {
+      const award = await getBadgeAwardById(input.id);
+      if (!award)
+        throw new TRPCError({ code: "NOT_FOUND", message: "Rozet tapılmadı" });
+      await assertStudentInScope(ctx.user, award.studentId);
+      await deleteBadgeAward(input.id);
+      return { success: true } as const;
+    }),
   }),
   lessons: router({
     list: protectedProcedure

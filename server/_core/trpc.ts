@@ -20,6 +20,7 @@ const FRIENDLY_INPUT_MESSAGES: Record<string, string> = {
 const FRIENDLY_BY_PROCEDURE: Record<string, Record<string, string>> = {
   "auth.login": { password: "Şifrəni daxil edin" },
   "exams.start": { code: "İmtahan şifrəsini daxil edin" },
+  "badges.create": { name: "Rozet adı 2-40 simvol olmalıdır" },
 };
 
 export function friendlyInputMessage(error: unknown, path?: string): string | null {

@@ -7,6 +7,7 @@ import {
   Upload,
   Users,
 } from "lucide-react";
+import BadgeIcon from "@/components/BadgeIcon";
 import { Badge, Card } from "@/components/Panel";
 import { deadlineInfo, formatDateTime, splitLessons } from "@/lib/dates";
 import { trpc } from "@/lib/trpc";
@@ -118,6 +119,7 @@ function NextUp({
 export default function Overview({ isStaff, navigate }: PageProps) {
   const dash = trpc.dashboard.useQuery();
   const exams = trpc.exams.list.useQuery();
+  const badges = trpc.badges.mine.useQuery(undefined, { enabled: !isStaff });
   if (!dash.data) return <DashFallback dash={dash} />;
   const data = dash.data;
   const subs = (data.submissions ?? []) as SubLite[];
@@ -338,6 +340,37 @@ export default function Overview({ isStaff, navigate }: PageProps) {
           </div>
         </Card>
       </div>
+      {!isStaff && !!badges.data?.length && (
+        <Card className="mt-6 p-6">
+          <h3 className="font-bold">Rozetlərim</h3>
+          <ul className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {badges.data.map(b => (
+              <li
+                key={b.id}
+                className="flex items-center gap-3 rounded-xl bg-slate-50 p-4"
+              >
+                <BadgeIcon
+                  color={b.color}
+                  shape={b.shape}
+                  name={b.name}
+                  size={48}
+                />
+                <div className="min-w-0">
+                  <p className="font-semibold">{b.name}</p>
+                  {b.description && (
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      {b.description}
+                    </p>
+                  )}
+                  <p className="mt-0.5 text-xs text-slate-400">
+                    {formatDateTime(b.createdAt)}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
       {!isStaff && (
         <Card className="mt-6 p-6">
           <h3 className="font-bold">İrəliləyişim</h3>

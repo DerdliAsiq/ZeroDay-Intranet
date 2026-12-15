@@ -16,7 +16,11 @@ import {
   ExamAnswerValue,
   InsertExam,
   auditLog,
+  badgeAwards,
+  badges,
   InsertExamQuestion,
+  InsertBadge,
+  InsertBadgeAward,
   InsertLesson,
   InsertResource,
   InsertSubmission,
@@ -110,7 +114,7 @@ export async function renameSpecialty(id: number, name: string) {
 export async function countSpecialtyUsage(id: number) {
   const db = await getDb();
   if (!db) return 0;
-  const [t, l, u, e, r] = await Promise.all([
+  const [t, l, u, e, r, b] = await Promise.all([
     db
       .select({ n: sql<number>`count(*)` })
       .from(tasks)
@@ -131,13 +135,18 @@ export async function countSpecialtyUsage(id: number) {
       .select({ n: sql<number>`count(*)` })
       .from(resources)
       .where(eq(resources.specialtyId, id)),
+    db
+      .select({ n: sql<number>`count(*)` })
+      .from(badges)
+      .where(eq(badges.specialtyId, id)),
   ]);
   return (
     Number(t[0]?.n ?? 0) +
     Number(l[0]?.n ?? 0) +
     Number(u[0]?.n ?? 0) +
     Number(e[0]?.n ?? 0) +
-    Number(r[0]?.n ?? 0)
+    Number(r[0]?.n ?? 0) +
+    Number(b[0]?.n ?? 0)
   );
 }
 
@@ -870,6 +879,97 @@ export async function deleteResource(id: number) {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
   await db.delete(resources).where(eq(resources.id, id));
+}
+
+// Rozet çeşidləri: ixtisas üzrə (ümumilər daxil) və neçə tələbədə olduğu ilə.
+export async function listBadges(specialtyIds?: number[]) {
+  const db = await getDb();
+  if (!db) return [];
+  return db
+    .select({
+      ...getTableColumns(badges),
+      awardCount: sql<number>`count(${badgeAwards.id})::int`,
+    })
+    .from(badges)
+    .leftJoin(badgeAwards, eq(badgeAwards.badgeId, badges.id))
+    .where(
+      specialtyIds === undefined
+        ? undefined
+        : specialtyScope(badges.specialtyId, specialtyIds)
+    )
+    .groupBy(badges.id)
+    .orderBy(badges.name)
+    .limit(DEFAULT_LIST_LIMIT);
+}
+
+export async function countBadges() {
+  const db = await getDb();
+  if (!db) return 0;
+  const r = await db.select({ n: sql<number>`count(*)` }).from(badges);
+  return Number(r[0]?.n ?? 0);
+}
+
+export async function getBadgeById(id: number) {
+  const db = await getDb();
+  if (!db) return undefined;
+  const r = await db.select().from(badges).where(eq(badges.id, id)).limit(1);
+  return r[0];
+}
+
+export async function createBadge(v: InsertBadge) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  await db.insert(badges).values(v);
+}
+
+// Çeşid silinəndə tələbələrdəki rozetlər də silinir (cascade).
+export async function deleteBadge(id: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  await db.delete(badges).where(eq(badges.id, id));
+}
+
+export async function listStudentBadges(studentId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db
+    .select({
+      id: badgeAwards.id,
+      badgeId: badges.id,
+      name: badges.name,
+      description: badges.description,
+      color: badges.color,
+      shape: badges.shape,
+      createdAt: badgeAwards.createdAt,
+    })
+    .from(badgeAwards)
+    .innerJoin(badges, eq(badgeAwards.badgeId, badges.id))
+    .where(eq(badgeAwards.studentId, studentId))
+    .orderBy(desc(badgeAwards.createdAt))
+    .limit(DEFAULT_LIST_LIMIT);
+}
+
+export async function getBadgeAwardById(id: number) {
+  const db = await getDb();
+  if (!db) return undefined;
+  const r = await db
+    .select()
+    .from(badgeAwards)
+    .where(eq(badgeAwards.id, id))
+    .limit(1);
+  return r[0];
+}
+
+export async function createBadgeAward(v: InsertBadgeAward) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  await db.insert(badgeAwards).values(v);
+}
+
+export async function deleteBadgeAward(id: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  await db.delete(badgeAwards).where(eq(badgeAwards.id, id));
 }
 
 export async function createAuditEntry(v: typeof auditLog.$inferInsert) {

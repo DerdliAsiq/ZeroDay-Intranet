@@ -32,6 +32,10 @@ const ACTIONS: Record<string, string> = {
   "resources.create": "Resurs əlavə etdi",
   "resources.approve": "Resursu təsdiqlədi",
   "resources.remove": "Resursu sildi",
+  "badges.create": "Rozet çeşidi yaratdı",
+  "badges.remove": "Rozet çeşidini sildi",
+  "badges.award": "Rozet verdi",
+  "badges.revoke": "Rozeti geri aldı",
   "auth.changePassword": "Öz şifrəsini dəyişdi",
 };
 

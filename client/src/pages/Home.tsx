@@ -16,6 +16,8 @@ import {
   Moon,
   Sun,
   Search,
+  BookOpen,
+  ExternalLink,
 } from "lucide-react";
 import Login from "./Login";
 import { PageSkeleton } from "@/components/Panel";
@@ -26,7 +28,7 @@ import Tasks from "./app/Tasks";
 import Schedule from "./app/Schedule";
 import Account from "./app/Account";
 import Resources from "./app/Resources";
-import type { PageProps, TabId } from "./app/shared";
+import { WIKI_URL, type PageProps, type TabId } from "./app/shared";
 
 // Hər kəsə lazım olmayan hissələr ayrıca yüklənir (tələbə admin/mentor kodunu yükləmir).
 const Manage = lazy(() => import("./app/Manage"));
@@ -198,6 +200,18 @@ export default function Home() {
               {n.label}
             </button>
           ))}
+          <a
+            href={WIKI_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => setOpen(false)}
+            className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm text-slate-400 transition hover:bg-slate-900 hover:text-white"
+          >
+            <BookOpen size={18} />
+            Wiki
+            <ExternalLink size={14} className="ml-auto" aria-hidden="true" />
+            <span className="sr-only">(yeni sekmədə açılır)</span>
+          </a>
           {isStaff && (
             <button
               aria-current={tab === "manage" ? "page" : undefined}

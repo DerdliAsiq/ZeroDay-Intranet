@@ -1,4 +1,5 @@
 import {
+  BookOpen,
   CalendarDays,
   ClipboardCheck,
   FileCheck2,
@@ -20,7 +21,7 @@ import {
 } from "@/components/ui/command";
 import { useTheme } from "@/contexts/ThemeContext";
 import { trpc } from "@/lib/trpc";
-import type { PageProps, TabId } from "@/pages/app/shared";
+import { WIKI_URL, type PageProps, type TabId } from "@/pages/app/shared";
 
 // Ctrl+K / ⌘K: səhifələrə, tapşırıqlara, imtahanlara və dərslərə klaviatura ilə sürətli keçid.
 export default function CommandPalette({
@@ -144,6 +145,17 @@ export default function CommandPalette({
               {p.label}
             </CommandItem>
           ))}
+          <CommandItem
+            value="Wiki bilik bazası"
+            onSelect={() => {
+              window.open(WIKI_URL, "_blank", "noopener,noreferrer");
+              onOpenChange(false);
+            }}
+          >
+            <BookOpen />
+            Wiki
+            <CommandShortcut>Yeni sekmə</CommandShortcut>
+          </CommandItem>
         </CommandGroup>
         {examRows.length > 0 && (
           <CommandGroup heading="İmtahanlar">

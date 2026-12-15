@@ -14,6 +14,9 @@ export type TabId =
   | "audit"
   | "account";
 
+// Ayrıca sayt: öz girişi var, yeni sekmədə açılır.
+export const WIKI_URL = "https://zerowiki.onrender.com/";
+
 export type PageProps = {
   isStaff: boolean;
   isAdmin: boolean;

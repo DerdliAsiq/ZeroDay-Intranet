@@ -176,6 +176,9 @@ export const badges = pgTable("badges", {
   description: varchar("description", { length: 200 }),
   color: varchar("color", { length: 16 }).notNull(),
   shape: varchar("shape", { length: 16 }).notNull(),
+  // Yüklənmiş şəkil (xam PNG-nin base64-ü). Boşdursa hazır rəng+şəkil istifadə olunur.
+  imageData: text("imageData"),
+  imageUpdatedAt: timestamp("imageUpdatedAt"),
   // restrict: ixtisas silinəndə rozet "ümumi" olub hamıya açılmasın.
   specialtyId: integer("specialtyId").references(() => specialties.id, {
     onDelete: "restrict",

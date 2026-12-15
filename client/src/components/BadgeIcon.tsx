@@ -1,6 +1,18 @@
+import { useState } from "react";
 import { BADGE_COLORS, type BadgeColor } from "@shared/badges";
 
-// Rozetin şəkli: tam müstəqil SVG (xarici şrift, CSS dəyişəni və ya şəkil yoxdur) —
+// Yüklənmiş şəklin ünvanı. ?v= şəkil dəyişəndə dəyişir, ona görə brauzer köhnəsini göstərmir.
+export function badgeImageUrl(
+  badgeId: number,
+  hasImage: boolean,
+  updatedAt: Date | string | null
+) {
+  return hasImage
+    ? `/api/badge-image/${badgeId}?v=${updatedAt ? new Date(updatedAt).getTime() : 0}`
+    : undefined;
+}
+
+// Rozetin şəkli: yüklənmiş PNG varsa o, yoxsa tam müstəqil SVG (xarici şrift, CSS dəyişəni yoxdur) —
 // ona görə sonradan olduğu kimi PNG-yə çevrilə bilər. Rənglər sabitdir, tema ilə dəyişmir.
 const GLYPHS: Record<string, React.ReactNode> = {
   star: (
@@ -40,12 +52,26 @@ export default function BadgeIcon({
   shape,
   name,
   size = 48,
+  imageUrl,
 }: {
   color: string;
   shape: string;
   name: string;
   size?: number;
+  imageUrl?: string;
 }) {
+  const [failed, setFailed] = useState(false);
+  if (imageUrl && !failed)
+    return (
+      <img
+        src={imageUrl}
+        alt={name}
+        width={size}
+        height={size}
+        className="shrink-0 rounded-full object-contain"
+        onError={() => setFailed(true)}
+      />
+    );
   const fill = BADGE_COLORS[color as BadgeColor] ?? BADGE_COLORS.slate;
   return (
     <svg

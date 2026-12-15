@@ -14,6 +14,7 @@ vi.mock("./db", async importOriginal => {
     getBadgeById: vi.fn(),
     getBadgeAwardById: vi.fn(),
     createBadgeAward: vi.fn(),
+    setBadgeImage: vi.fn(),
     deleteBadgeAward: vi.fn(),
     deleteResource: vi.fn(),
     createResource: vi.fn(),
@@ -26,6 +27,7 @@ vi.mock("./db", async importOriginal => {
 import { appRouter } from "./routers";
 import type { TrpcContext } from "./_core/context";
 import * as db from "./db";
+import { pngDataUrl } from "./pngFixture";
 
 type Role = "admin" | "mentor" | "student";
 const call = (id: number, role: Role) =>
@@ -123,6 +125,24 @@ describe("denetim jurnalı", () => {
       },
       { action: "badges.revoke", target: "Tural Həsənov — Ayın tələbəsi" },
     ]);
+  });
+
+  it("rozet şəklini dəyişmək adla yazılır, şəklin özü jurnala düşmür", async () => {
+    vi.mocked(db.getBadgeById).mockResolvedValue({
+      id: 4,
+      name: "Klub loqosu",
+      specialtyId: 7,
+    } as never);
+    await call(3, "mentor").badges.setImage({
+      id: 4,
+      image: pngDataUrl(),
+    });
+    expect(entries()[0]).toMatchObject({
+      action: "badges.setImage",
+      target: "Klub loqosu",
+      detail: { id: 4 },
+    });
+    expect(JSON.stringify(entries())).not.toContain("iVBOR");
   });
 
   it("tələbə əməliyyatı, sorğu və rədd edilən əməliyyat yazılmır", async () => {

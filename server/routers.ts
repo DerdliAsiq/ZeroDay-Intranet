@@ -15,6 +15,7 @@ import {
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { hashPassword, signSession, verifyPassword } from "./_core/auth";
+import { parseBadgePng } from "./badgeImage";
 import { checkFileData } from "./fileData";
 import { assertPassword } from "./_core/password";
 import { isUniqueViolation } from "./pgError";
@@ -48,6 +49,7 @@ import {
   getBadgeById,
   listBadges,
   listStudentBadges,
+  setBadgeImage,
   createResource,
   deleteResource,
   getResourceById,
@@ -189,6 +191,19 @@ async function requireResource(id: number) {
   if (!resource)
     throw new TRPCError({ code: "NOT_FOUND", message: "Resurs tapılmadı" });
   return resource;
+}
+
+// Sətir uzunluğu yuxarı həddi parseBadgePng-dən əvvəl nəhəng gövdəni kəsir (gövdə limiti 4mb).
+const BADGE_IMAGE_INPUT = z.string().max(220_000);
+
+function badgeImageBase64(dataUrl: string) {
+  const png = parseBadgePng(dataUrl);
+  if (!png)
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: "Şəkil PNG olmalı, ən çox 512×512 piksel və 150 KB ola bilər",
+    });
+  return png.toString("base64");
 }
 
 async function requireBadge(id: number) {
@@ -1166,10 +1181,12 @@ export const appRouter = router({
         z.object({
           name: z.string().trim().min(2).max(40),
           description: z.string().trim().max(200).optional(),
-          color: z.enum(
-            Object.keys(BADGE_COLORS) as [BadgeColor, ...BadgeColor[]]
-          ),
-          shape: z.enum(BADGE_SHAPES),
+          // Öz şəkli olan rozetdə rəng/şəkil yalnız ehtiyat görünüşdür.
+          color: z
+            .enum(Object.keys(BADGE_COLORS) as [BadgeColor, ...BadgeColor[]])
+            .default("slate"),
+          shape: z.enum(BADGE_SHAPES).default("star"),
+          image: BADGE_IMAGE_INPUT.optional(),
           specialtyId: z.number().int().nullable().optional(),
         })
       )
@@ -1179,11 +1196,15 @@ export const appRouter = router({
             code: "BAD_REQUEST",
             message: `Ən çox ${MAX_BADGE_TYPES} rozet çeşidi ola bilər`,
           });
+        const imageData =
+          input.image === undefined ? null : badgeImageBase64(input.image);
         await createBadge({
           name: input.name,
           description: input.description || null,
           color: input.color,
           shape: input.shape,
+          imageData,
+          imageUpdatedAt: imageData ? new Date() : null,
           specialtyId: await resolveCreateSpecialty(
             ctx.user,
             input.specialtyId
@@ -1197,6 +1218,17 @@ export const appRouter = router({
       await deleteBadge(input.id);
       return { success: true } as const;
     }),
+    // image: null → şəkil silinir, rozet hazır rəng+şəkil görünüşünə qayıdır.
+    setImage: mentorProcedure
+      .input(z.object({ id: ID, image: BADGE_IMAGE_INPUT.nullable() }))
+      .mutation(async ({ ctx, input }) => {
+        await assertCanModify(ctx.user, await requireBadge(input.id));
+        await setBadgeImage(
+          input.id,
+          input.image === null ? null : badgeImageBase64(input.image)
+        );
+        return { success: true } as const;
+      }),
     forStudent: mentorProcedure
       .input(z.object({ studentId: ID }))
       .query(async ({ ctx, input }) => {

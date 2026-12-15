@@ -881,13 +881,19 @@ export async function deleteResource(id: number) {
   await db.delete(resources).where(eq(resources.id, id));
 }
 
+// Şəkil (base64, onlarla KB) siyahılara düşmür: yalnız "var" bilgisi və sürüm gedir,
+// şəklin özü /api/badge-image/:id ünvanından gəlir.
+const { imageData: _imageData, ...badgeColumns } = getTableColumns(badges);
+const hasImage = sql<boolean>`${badges.imageData} is not null`;
+
 // Rozet çeşidləri: ixtisas üzrə (ümumilər daxil) və neçə tələbədə olduğu ilə.
 export async function listBadges(specialtyIds?: number[]) {
   const db = await getDb();
   if (!db) return [];
   return db
     .select({
-      ...getTableColumns(badges),
+      ...badgeColumns,
+      hasImage,
       awardCount: sql<number>`count(${badgeAwards.id})::int`,
     })
     .from(badges)
@@ -912,8 +918,53 @@ export async function countBadges() {
 export async function getBadgeById(id: number) {
   const db = await getDb();
   if (!db) return undefined;
-  const r = await db.select().from(badges).where(eq(badges.id, id)).limit(1);
+  const r = await db
+    .select(badgeColumns)
+    .from(badges)
+    .where(eq(badges.id, id))
+    .limit(1);
   return r[0];
+}
+
+// Şəkil ünvanı üçün: yalnız lazım olan sütunlar (şəkil daxil).
+export async function getBadgeImage(id: number) {
+  const db = await getDb();
+  if (!db) return undefined;
+  const r = await db
+    .select({
+      id: badges.id,
+      specialtyId: badges.specialtyId,
+      imageData: badges.imageData,
+    })
+    .from(badges)
+    .where(eq(badges.id, id))
+    .limit(1);
+  return r[0];
+}
+
+export async function setBadgeImage(id: number, imageData: string | null) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  await db
+    .update(badges)
+    .set({ imageData, imageUpdatedAt: imageData ? new Date() : null })
+    .where(eq(badges.id, id));
+}
+
+export async function hasBadgeAward(studentId: number, badgeId: number) {
+  const db = await getDb();
+  if (!db) return false;
+  const r = await db
+    .select({ id: badgeAwards.id })
+    .from(badgeAwards)
+    .where(
+      and(
+        eq(badgeAwards.studentId, studentId),
+        eq(badgeAwards.badgeId, badgeId)
+      )
+    )
+    .limit(1);
+  return r.length > 0;
 }
 
 export async function createBadge(v: InsertBadge) {
@@ -940,6 +991,8 @@ export async function listStudentBadges(studentId: number) {
       description: badges.description,
       color: badges.color,
       shape: badges.shape,
+      hasImage,
+      imageUpdatedAt: badges.imageUpdatedAt,
       createdAt: badgeAwards.createdAt,
     })
     .from(badgeAwards)

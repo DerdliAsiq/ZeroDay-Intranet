@@ -21,5 +21,11 @@ export const BADGE_SHAPES = [
 export type BadgeColor = keyof typeof BADGE_COLORS;
 export type BadgeShape = (typeof BADGE_SHAPES)[number];
 
+// Yüklənən rozet şəkli: brauzer 256×256 PNG-yə çevirir, server yalnız PNG qəbul edir.
+// 100 çeşid × 150 KB ≈ 15 MB: Supabase free (500 MB) üçün təhlükəsizdir.
+export const BADGE_IMAGE_SIZE = 256;
+export const BADGE_IMAGE_MAX_PX = 512;
+export const BADGE_IMAGE_MAX_BYTES = 150_000;
+
 // Bir mentorun yarada biləcəyi çeşid sayı yox, ümumi say: siyahı şişməsin.
 export const MAX_BADGE_TYPES = 100;

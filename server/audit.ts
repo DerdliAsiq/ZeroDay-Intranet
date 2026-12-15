@@ -52,7 +52,7 @@ async function badgeTarget(path: string, input: Input) {
   let studentId = positiveId(input.studentId);
   let badgeId = positiveId(input.badgeId);
   const id = positiveId(input.id);
-  if (path === "badges.remove")
+  if (path === "badges.remove" || path === "badges.setImage")
     return id ? ((await getBadgeById(id))?.name ?? null) : null;
   if (path === "badges.revoke" && id) {
     const award = await getBadgeAwardById(id);

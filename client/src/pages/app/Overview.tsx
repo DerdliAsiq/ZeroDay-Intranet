@@ -7,7 +7,7 @@ import {
   Upload,
   Users,
 } from "lucide-react";
-import BadgeIcon from "@/components/BadgeIcon";
+import BadgeIcon, { badgeImageUrl } from "@/components/BadgeIcon";
 import { Badge, Card } from "@/components/Panel";
 import { deadlineInfo, formatDateTime, splitLessons } from "@/lib/dates";
 import { trpc } from "@/lib/trpc";
@@ -354,6 +354,11 @@ export default function Overview({ isStaff, navigate }: PageProps) {
                   shape={b.shape}
                   name={b.name}
                   size={48}
+                  imageUrl={badgeImageUrl(
+                    b.badgeId,
+                    b.hasImage,
+                    b.imageUpdatedAt
+                  )}
                 />
                 <div className="min-w-0">
                   <p className="font-semibold">{b.name}</p>

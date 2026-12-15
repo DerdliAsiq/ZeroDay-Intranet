@@ -2,9 +2,10 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { BADGE_COLORS, BADGE_SHAPES, type BadgeColor } from "@shared/badges";
 import { useAuth } from "@/_core/hooks/useAuth";
-import BadgeIcon from "@/components/BadgeIcon";
+import BadgeIcon, { badgeImageUrl } from "@/components/BadgeIcon";
 import ConfirmButton from "@/components/ConfirmButton";
 import { Card, SkeletonLines } from "@/components/Panel";
+import { fileToBadgePng } from "@/lib/badgeImage";
 import { trpc } from "@/lib/trpc";
 
 const COLOR_LABELS: Record<BadgeColor, string> = {
@@ -26,10 +27,12 @@ const SHAPE_LABELS: Record<(typeof BADGE_SHAPES)[number], string> = {
 const EMPTY = {
   name: "",
   description: "",
+  mode: "preset" as "preset" | "image",
   color: "emerald" as BadgeColor,
   shape: "star" as (typeof BADGE_SHAPES)[number],
   specialtyId: null as number | null,
 };
+const FILE_ACCEPT = "image/png,image/jpeg,image/webp";
 
 // Mentor/admin paneli: seçilmiş tələbəyə rozet vermək və rozet çeşidlərini idarə etmək.
 export default function BadgeManager({
@@ -48,6 +51,9 @@ export default function BadgeManager({
     enabled: isAdmin,
   });
   const [form, setForm] = useState(EMPTY);
+  // Seçilmiş və 256×256 PNG-yə çevrilmiş şəkil; fileKey faylı seçicini sıfırlayır.
+  const [image, setImage] = useState<string | null>(null);
+  const [fileKey, setFileKey] = useState(0);
   const [pick, setPick] = useState("");
 
   const onError = (e: { message: string }) => toast.error(e.message);
@@ -57,11 +63,19 @@ export default function BadgeManager({
     utils.badges.invalidate();
   };
   const create = trpc.badges.create.useMutation({
-    onSuccess: done("Rozet çeşidi əlavə olundu", () => setForm(EMPTY)),
+    onSuccess: done("Rozet çeşidi əlavə olundu", () => {
+      setForm(EMPTY);
+      setImage(null);
+      setFileKey(k => k + 1);
+    }),
     onError,
   });
   const remove = trpc.badges.remove.useMutation({
     onSuccess: done("Rozet çeşidi silindi"),
+    onError,
+  });
+  const setBadgeImage = trpc.badges.setImage.useMutation({
+    onSuccess: done("Rozet görseli yeniləndi"),
     onError,
   });
   const award = trpc.badges.award.useMutation({
@@ -73,8 +87,20 @@ export default function BadgeManager({
     onError,
   });
 
+  // Faylı brauzerdə PNG-yə çevirir; xəta olarsa mesaj göstərir.
+  const convert = async (file: File | undefined) => {
+    if (!file) return null;
+    try {
+      return await fileToBadgePng(file);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Şəkil işlənmədi");
+      return null;
+    }
+  };
+
   const heldIds = new Set((held.data ?? []).map(b => b.badgeId));
   const available = (types.data ?? []).filter(t => !heldIds.has(t.id));
+  const imageMode = form.mode === "image";
 
   return (
     <Card className="mb-5 p-6">
@@ -107,6 +133,11 @@ export default function BadgeManager({
                     shape={b.shape}
                     name={b.name}
                     size={36}
+                    imageUrl={badgeImageUrl(
+                      b.badgeId,
+                      b.hasImage,
+                      b.imageUpdatedAt
+                    )}
                   />
                   <span className="text-sm font-semibold">{b.name}</span>
                   <ConfirmButton
@@ -169,6 +200,7 @@ export default function BadgeManager({
                   shape={t.shape}
                   name={t.name}
                   size={36}
+                  imageUrl={badgeImageUrl(t.id, t.hasImage, t.imageUpdatedAt)}
                 />
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold">{t.name}</p>
@@ -177,6 +209,33 @@ export default function BadgeManager({
                     tələbədə
                   </p>
                 </div>
+                <label className="cursor-pointer text-xs font-semibold text-emerald-600 focus-within:underline">
+                  Görseli dəyiş
+                  <input
+                    type="file"
+                    accept={FILE_ACCEPT}
+                    className="sr-only"
+                    disabled={setBadgeImage.isPending}
+                    onChange={async e => {
+                      const input = e.currentTarget;
+                      const png = await convert(input.files?.[0]);
+                      input.value = "";
+                      if (png) setBadgeImage.mutate({ id: t.id, image: png });
+                    }}
+                  />
+                </label>
+                {t.hasImage && (
+                  <button
+                    type="button"
+                    className="text-xs font-semibold text-slate-500"
+                    disabled={setBadgeImage.isPending}
+                    onClick={() =>
+                      setBadgeImage.mutate({ id: t.id, image: null })
+                    }
+                  >
+                    Hazır şəklə qayıt
+                  </button>
+                )}
                 <ConfirmButton
                   className="text-xs font-semibold text-rose-600"
                   confirmText={
@@ -201,8 +260,9 @@ export default function BadgeManager({
             create.mutate({
               name: form.name,
               description: form.description || undefined,
-              color: form.color,
-              shape: form.shape,
+              ...(imageMode && image
+                ? { image }
+                : { color: form.color, shape: form.shape }),
               specialtyId: isAdmin ? form.specialtyId : undefined,
             });
           }}
@@ -227,47 +287,90 @@ export default function BadgeManager({
             />
           </div>
           <div
-            className="flex flex-wrap items-center gap-2"
+            className="flex flex-wrap gap-2"
             role="group"
-            aria-label="Rəng"
+            aria-label="Rozet görünüşü"
           >
-            {(Object.keys(BADGE_COLORS) as BadgeColor[]).map(c => (
+            {(
+              [
+                ["preset", "Hazır şəkil"],
+                ["image", "Öz şəklim"],
+              ] as const
+            ).map(([mode, label]) => (
               <button
-                key={c}
+                key={mode}
                 type="button"
-                title={COLOR_LABELS[c]}
-                aria-label={COLOR_LABELS[c]}
-                aria-pressed={form.color === c}
-                onClick={() => setForm({ ...form, color: c })}
-                style={{ background: BADGE_COLORS[c] }}
-                className={`size-8 rounded-full ${form.color === c ? "ring-2 ring-slate-900 ring-offset-2" : ""}`}
-              />
-            ))}
-          </div>
-          <div
-            className="flex flex-wrap items-center gap-2"
-            role="group"
-            aria-label="Şəkil"
-          >
-            {BADGE_SHAPES.map(s => (
-              <button
-                key={s}
-                type="button"
-                title={SHAPE_LABELS[s]}
-                aria-label={SHAPE_LABELS[s]}
-                aria-pressed={form.shape === s}
-                onClick={() => setForm({ ...form, shape: s })}
-                className={`rounded-full ${form.shape === s ? "ring-2 ring-slate-900 ring-offset-2" : "opacity-60"}`}
+                aria-pressed={form.mode === mode}
+                onClick={() => setForm({ ...form, mode })}
+                className={`rounded-full px-4 py-1.5 text-xs font-semibold ${form.mode === mode ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600"}`}
               >
-                <BadgeIcon
-                  color={form.color}
-                  shape={s}
-                  name={SHAPE_LABELS[s]}
-                  size={36}
-                />
+                {label}
               </button>
             ))}
           </div>
+          {imageMode ? (
+            <div className="space-y-2">
+              <input
+                key={fileKey}
+                type="file"
+                accept={FILE_ACCEPT}
+                aria-label="Rozet şəkli"
+                className="field"
+                onChange={async e => {
+                  setImage(await convert(e.currentTarget.files?.[0]));
+                }}
+              />
+              <p className="text-xs text-slate-500">
+                PNG, JPG və ya WebP. Şəkil 256×256-ya sığdırılır (şəffaf PNG
+                tövsiyə olunur), kəsilmir.
+              </p>
+            </div>
+          ) : (
+            <>
+              <div
+                className="flex flex-wrap items-center gap-2"
+                role="group"
+                aria-label="Rəng"
+              >
+                {(Object.keys(BADGE_COLORS) as BadgeColor[]).map(c => (
+                  <button
+                    key={c}
+                    type="button"
+                    title={COLOR_LABELS[c]}
+                    aria-label={COLOR_LABELS[c]}
+                    aria-pressed={form.color === c}
+                    onClick={() => setForm({ ...form, color: c })}
+                    style={{ background: BADGE_COLORS[c] }}
+                    className={`size-8 rounded-full ${form.color === c ? "ring-2 ring-slate-900 ring-offset-2" : ""}`}
+                  />
+                ))}
+              </div>
+              <div
+                className="flex flex-wrap items-center gap-2"
+                role="group"
+                aria-label="Şəkil"
+              >
+                {BADGE_SHAPES.map(s => (
+                  <button
+                    key={s}
+                    type="button"
+                    title={SHAPE_LABELS[s]}
+                    aria-label={SHAPE_LABELS[s]}
+                    aria-pressed={form.shape === s}
+                    onClick={() => setForm({ ...form, shape: s })}
+                    className={`rounded-full ${form.shape === s ? "ring-2 ring-slate-900 ring-offset-2" : "opacity-60"}`}
+                  >
+                    <BadgeIcon
+                      color={form.color}
+                      shape={s}
+                      name={SHAPE_LABELS[s]}
+                      size={36}
+                    />
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
           {isAdmin && (
             <select
               className="field max-w-xs"
@@ -294,10 +397,15 @@ export default function BadgeManager({
               shape={form.shape}
               name={form.name || "Önizləmə"}
               size={56}
+              imageUrl={imageMode && image ? image : undefined}
             />
             <button
               className="primary"
-              disabled={form.name.trim().length < 2 || create.isPending}
+              disabled={
+                form.name.trim().length < 2 ||
+                (imageMode && !image) ||
+                create.isPending
+              }
             >
               {create.isPending ? "Əlavə olunur..." : "Çeşid əlavə et"}
             </button>

@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import express from "express";
 import { createServer } from "http";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
+import { badgeImageHandler } from "../badgeImage";
 import { appRouter } from "../routers";
 import { hashPassword } from "./auth";
 import { jsonBody, smallJson } from "./bodyParser";
@@ -107,6 +108,8 @@ async function startServer() {
       res.status(503).json({ ok: false });
     }
   });
+
+  app.get("/api/badge-image/:id", badgeImageHandler);
 
   app.use("/api/trpc", rejectBatchedAuth);
   app.use("/api/trpc", loginIpLimiter);

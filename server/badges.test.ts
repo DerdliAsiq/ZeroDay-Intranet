@@ -11,6 +11,7 @@ vi.mock("./db", async importOriginal => {
     getBadgeById: vi.fn(),
     createBadge: vi.fn(),
     deleteBadge: vi.fn(),
+    setBadgeImage: vi.fn(),
     listStudentBadges: vi.fn(async () => []),
     getBadgeAwardById: vi.fn(),
     createBadgeAward: vi.fn(),
@@ -21,6 +22,7 @@ vi.mock("./db", async importOriginal => {
 import { appRouter } from "./routers";
 import type { TrpcContext } from "./_core/context";
 import * as db from "./db";
+import { fakePng, pngDataUrl } from "./pngFixture";
 
 type Role = "admin" | "mentor" | "student";
 const ADMIN = 1,
@@ -120,6 +122,80 @@ describe("rozetlər — çeşid yaratmaq və silmək", () => {
   it("öz ixtisasındakı çeşidi silir", async () => {
     await call(MENTOR, "mentor").badges.remove({ id: 4 });
     expect(db.deleteBadge).toHaveBeenCalledWith(4);
+  });
+});
+
+describe("rozetlər — öz şəkli", () => {
+  const png = fakePng();
+
+  it("yüklənən PNG xam base64 kimi saxlanır, hazır rəng və şəkil tələb olunmur", async () => {
+    await call(MENTOR, "mentor").badges.create({
+      name: "Klub loqosu",
+      image: pngDataUrl(png),
+    });
+    expect(db.createBadge).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: "Klub loqosu",
+        specialtyId: 7,
+        imageData: png.toString("base64"),
+        imageUpdatedAt: expect.any(Date),
+      })
+    );
+  });
+
+  it("hazır rozet şəkilsiz yaradılır", async () => {
+    await call(MENTOR, "mentor").badges.create(design);
+    expect(db.createBadge).toHaveBeenCalledWith(
+      expect.objectContaining({ imageData: null, imageUpdatedAt: null })
+    );
+  });
+
+  it.each([
+    ["JPEG", "data:image/jpeg;base64,/9j/4AAQ"],
+    ["PNG olmayan məzmun", pngDataUrl(Buffer.from("salam"))],
+    ["çox böyük PNG", pngDataUrl(fakePng(256, 256, 160_000))],
+  ])("yaratmada %s rədd edilir", async (_label, image) => {
+    await expect(
+      call(MENTOR, "mentor").badges.create({ ...design, image })
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    expect(db.createBadge).not.toHaveBeenCalled();
+  });
+
+  it("görseli dəyişmək: öz ixtisasında olur", async () => {
+    await call(MENTOR, "mentor").badges.setImage({
+      id: 4,
+      image: pngDataUrl(png),
+    });
+    expect(db.setBadgeImage).toHaveBeenCalledWith(4, png.toString("base64"));
+  });
+
+  it("null göndərmək şəkli silir və hazır görünüşə qaytarır", async () => {
+    await call(MENTOR, "mentor").badges.setImage({ id: 4, image: null });
+    expect(db.setBadgeImage).toHaveBeenCalledWith(4, null);
+  });
+
+  it("tələbə və başqa ixtisasın mentoru görseli dəyişə bilmir", async () => {
+    await expect(
+      call(STUDENT, "student").badges.setImage({ id: 4, image: null })
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    vi.mocked(db.getUserSpecialtyIds).mockResolvedValue([8]);
+    await expect(
+      call(MENTOR, "mentor").badges.setImage({
+        id: 4,
+        image: pngDataUrl(png),
+      })
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(db.setBadgeImage).not.toHaveBeenCalled();
+  });
+
+  it("etibarsız şəkil dəyişmədə də rədd edilir", async () => {
+    await expect(
+      call(MENTOR, "mentor").badges.setImage({
+        id: 4,
+        image: "data:image/png;base64,AAAA",
+      })
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    expect(db.setBadgeImage).not.toHaveBeenCalled();
   });
 });
 
